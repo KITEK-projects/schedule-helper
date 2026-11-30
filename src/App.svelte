@@ -36,7 +36,7 @@
   </main>
 
   <footer class="app-footer">
-    <span>Расписание Омского техникума</span>
+    <span>Расписание Колледжа инновационных технологий экономики и коммерции</span>
     <a href="https://app.omsktec.ru" target="_blank" rel="noreferrer">
       app.omsktec.ru
     </a>
@@ -54,6 +54,7 @@
     margin: 0 auto;
     padding: 0 24px 28px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;

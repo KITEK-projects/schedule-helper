@@ -10,7 +10,7 @@
       <div class="brand-icon"><Icon name="calendar" size={22} /></div>
       <div class="brand-text">
         <h1>Расписание</h1>
-        <p>Омский техникум</p>
+        <p>Колледж инновационных технологий экономики и коммерции</p>
       </div>
     </div>
 
