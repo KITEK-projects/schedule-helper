@@ -19,6 +19,7 @@
     | 'inbox'
     | 'table'
     | 'list'
+    | 'calculator'
     | 'check'
     | 'arrow-right'
 
@@ -104,6 +105,11 @@
     <path d="M3 9h18M3 15h18M9 3v18" />
   {:else if name === 'list'}
     <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+  {:else if name === 'calculator'}
+    <rect x="4" y="2" width="16" height="20" rx="2" />
+    <path
+      d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"
+    />
   {:else if name === 'check'}
     <path d="M20 6 9 17l-5-5" />
   {:else if name === 'arrow-right'}

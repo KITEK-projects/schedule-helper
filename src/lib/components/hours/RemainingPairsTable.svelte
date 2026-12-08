@@ -1,0 +1,345 @@
+<script lang="ts">
+  import type {
+    RemainingPairsRow,
+    RemainingPairsTable as RemainingPairsData,
+  } from '../../domain/hours'
+  import { colorIndex } from '../../domain/color'
+  import Icon from '../ui/Icon.svelte'
+
+  let {
+    table,
+    planFor,
+    onPlanInput,
+    showSemester = true,
+  }: {
+    table: RemainingPairsData
+    planFor: (key: string) => number | null
+    onPlanInput: (key: string, raw: string) => void
+    showSemester?: boolean
+  } = $props()
+
+  const planTotals = $derived.by(() => {
+    let sum = 0
+    let filled = 0
+    for (const row of table.rows) {
+      const plan = planFor(row.key)
+      if (plan !== null) {
+        sum += plan
+        filled += 1
+      }
+    }
+    return { sum, filled, total: table.rows.length }
+  })
+
+  const totalRemaining = $derived.by(() => {
+    let sum = 0
+    for (const row of table.rows) {
+      const plan = planFor(row.key)
+      if (plan !== null) sum += plan - row.yearPairs
+    }
+    return sum
+  })
+
+  function remainingFor(row: RemainingPairsRow): number | null {
+    const plan = planFor(row.key)
+    return plan === null ? null : plan - row.yearPairs
+  }
+
+  function remainingText(value: number): string {
+    return value < 0 ? `−${Math.abs(value)}` : String(value)
+  }
+
+  function remainingClass(value: number): string {
+    if (value < 0) return 'over'
+    if (value === 0) return 'done'
+    return 'ok'
+  }
+</script>
+
+<div class="scroll-hint">
+  <Icon name="arrow-right" size={13} />
+  <span>Прокрутите таблицу по горизонтали</span>
+</div>
+
+<div class="table-scroll">
+  <table class="remaining-table">
+    <caption class="sr-only">
+      Сколько пар прошло и сколько осталось по каждой дисциплине
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col" class="discipline-col">Дисциплина</th>
+        <th scope="col" class="groups-col">Группы</th>
+        {#if showSemester}
+          <th scope="col" class="num-col">Прошло в семестре</th>
+        {/if}
+        <th scope="col" class="num-col">Прошло в году</th>
+        <th scope="col" class="num-col">Всего пар</th>
+        <th scope="col" class="num-col">Осталось</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each table.rows as row (row.key)}
+        {@const remaining = remainingFor(row)}
+        <tr>
+          <th scope="row" class="discipline-col accent-{colorIndex(row.key)}">
+            <span class="disc-dot" aria-hidden="true"></span>
+            <span class="disc-name">{row.name}</span>
+          </th>
+          <td class="groups-col" title={row.groups.join(', ')}>
+            {row.groups.join(', ')}
+          </td>
+          {#if showSemester}
+            <td class="num-cell">{row.semesterPairs}</td>
+          {/if}
+          <td class="num-cell">{row.yearPairs}</td>
+          <td class="num-cell plan-cell">
+            <input
+              class="plan-input"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              aria-label="Всего пар: {row.name}"
+              value={planFor(row.key) ?? ''}
+              oninput={(event) =>
+                onPlanInput(row.key, event.currentTarget.value)}
+            />
+          </td>
+          <td class="num-cell">
+            {#if remaining === null}
+              <span class="empty">—</span>
+            {:else}
+              <span class="remain-pill {remainingClass(remaining)}">
+                {remainingText(remaining)}
+              </span>
+            {/if}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" class="discipline-col">Итого</th>
+        <td class="groups-col"></td>
+        {#if showSemester}
+          <td class="num-cell">{table.totalSemesterPairs}</td>
+        {/if}
+        <td class="num-cell">{table.totalYearPairs}</td>
+        <td class="num-cell">
+          {#if planTotals.filled === 0}
+            <span class="empty">—</span>
+          {:else}
+            {planTotals.sum}
+          {/if}
+        </td>
+        <td class="num-cell">
+          {#if planTotals.filled === 0}
+            <span class="empty">—</span>
+          {:else}
+            <span class="remain-pill {remainingClass(totalRemaining)}">
+              {remainingText(totalRemaining)}
+            </span>
+          {/if}
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<p class="table-note">
+  План сохраняется в этом браузере. Остаток = всего пар − прошло в году;
+  отрицательное значение означает, что план перевыполнен.
+  {#if planTotals.filled > 0 && planTotals.filled < planTotals.total}
+    Заполнено {planTotals.filled} из {planTotals.total}.
+  {/if}
+</p>
+
+<style>
+  .scroll-hint {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 16px 0;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+
+  .table-scroll {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  th,
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: var(--surface-2);
+    color: var(--text-faint);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: right;
+  }
+
+  thead .discipline-col,
+  thead .groups-col {
+    text-align: left;
+  }
+
+  .discipline-col {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 34%;
+    min-width: 230px;
+    max-width: 380px;
+    text-align: left;
+    white-space: normal;
+    background: var(--surface);
+  }
+
+  thead .discipline-col {
+    z-index: 3;
+    background: var(--surface-2);
+  }
+
+  tbody .discipline-col {
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  .disc-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent, var(--border-strong));
+    vertical-align: 1px;
+  }
+
+  .groups-col {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+
+  .num-col,
+  .num-cell {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .num-cell {
+    font-weight: 650;
+  }
+
+  .plan-cell {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .plan-input {
+    width: 82px;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .plan-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .plan-input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+  }
+
+  .remain-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 24px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .remain-pill.ok {
+    background: var(--primary-soft);
+    color: var(--primary-text);
+  }
+
+  .remain-pill.done {
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  .remain-pill.over {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .empty {
+    color: var(--text-faint);
+  }
+
+  tfoot th,
+  tfoot td {
+    border-bottom: 0;
+    background: var(--surface-2);
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  tfoot .discipline-col {
+    background: var(--surface-2);
+  }
+
+  .table-note {
+    margin: 0;
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-faint);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 900px) {
+    .scroll-hint {
+      display: flex;
+    }
+
+    .discipline-col {
+      min-width: 200px;
+    }
+  }
+</style>

@@ -33,7 +33,19 @@
         onclick={() => app.setView('discipline')}
       >
         <Icon name="book" size={17} />
-        <span>По дисциплине</span>
+        <span class="label-full">По дисциплине</span>
+        <span class="label-short">Дисциплины</span>
+      </button>
+      <button
+        type="button"
+        class="tab"
+        class:active={app.view === 'hours'}
+        aria-current={app.view === 'hours' ? 'page' : undefined}
+        onclick={() => app.setView('hours')}
+      >
+        <Icon name="calculator" size={17} />
+        <span class="label-full">Учет часов</span>
+        <span class="label-short">Часы</span>
       </button>
     </nav>
 
@@ -120,6 +132,7 @@
     color: var(--text-muted);
     font-size: 13px;
     font-weight: 650;
+    white-space: nowrap;
     transition:
       background-color 140ms ease,
       color 140ms ease,
@@ -134,6 +147,10 @@
     background: var(--surface);
     color: var(--primary-text);
     box-shadow: var(--shadow-sm);
+  }
+
+  .label-short {
+    display: none;
   }
 
   .header-actions {
@@ -173,6 +190,20 @@
 
     .brand-text h1 {
       font-size: 17px;
+    }
+
+    .tab {
+      padding: 0 7px;
+      font-size: 12px;
+      gap: 5px;
+    }
+
+    .label-full {
+      display: none;
+    }
+
+    .label-short {
+      display: inline;
     }
   }
 </style>

@@ -246,5 +246,6 @@ export class GroupOrdinalStore {
 
 export const tableSchedule = new AcademicYearQuery()
 export const disciplineSchedule = new AcademicYearQuery()
+export const hoursSchedule = new AcademicYearQuery()
 export const tableOrdinals = new GroupOrdinalStore()
 export const disciplineOrdinals = new GroupOrdinalStore()

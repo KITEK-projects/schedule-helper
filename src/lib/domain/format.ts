@@ -18,6 +18,9 @@ const monthFormat = new Intl.DateTimeFormat('ru-RU', {
 const monthShortFormat = new Intl.DateTimeFormat('ru-RU', {
   month: 'short',
 })
+const monthNameFormat = new Intl.DateTimeFormat('ru-RU', {
+  month: 'long',
+})
 const dayFormat = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
 })
@@ -60,6 +63,10 @@ export function formatMonthYear(year: number, monthIndex: number): string {
 
 export function formatMonthShort(monthIndex: number): string {
   return monthShortFormat.format(new Date(2026, monthIndex, 1, 12))
+}
+
+export function formatMonthName(monthIndex: number): string {
+  return capitalize(monthNameFormat.format(new Date(2026, monthIndex, 1, 12)))
 }
 
 export function formatDayNumber(dateIso: string): string {
@@ -119,4 +126,8 @@ export function formatClasses(count: number): string {
 
 export function formatPair(number: number): string {
   return `${number} пара`
+}
+
+export function formatPairs(count: number): string {
+  return `${count} ${plural(count, 'пара', 'пары', 'пар')}`
 }

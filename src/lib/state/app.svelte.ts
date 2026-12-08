@@ -10,8 +10,9 @@ import {
 import { getClients } from '../api/schedule'
 import { ApiError } from '../api/http'
 import { SvelteURLSearchParams } from 'svelte/reactivity'
+import { currentSemester, type SemesterSelection } from '../domain/hours'
 
-export type View = 'table' | 'discipline'
+export type View = 'table' | 'discipline' | 'hours'
 export type Theme = 'system' | 'light' | 'dark'
 
 const THEME_KEY = 'schedule-helper:theme'
@@ -73,6 +74,7 @@ class AppState {
   disciplineYear = $state(currentAcademicYearStart())
   disciplineName = $state('')
   disciplineGroup = $state('')
+  hoursSemester = $state<SemesterSelection>(currentSemester())
 
   theme = $state<Theme>('system')
   resolvedTheme = $state<'light' | 'dark'>('light')
@@ -139,11 +141,12 @@ class AppState {
       params.has('teacher') ||
       params.has('month') ||
       params.has('year') ||
+      params.has('semester') ||
       params.has('discipline') ||
       params.has('group')
 
     const view = params.get('view')
-    this.view = view === 'discipline' ? 'discipline' : 'table'
+    this.view = view === 'discipline' || view === 'hours' ? view : 'table'
 
     const month = parseMonth(params.get('month'))
     if (month) {
@@ -184,8 +187,17 @@ class AppState {
       this.academicYears.some((item) => item.startYear === year)
     ) {
       this.disciplineYear = year
-    } else if (params.get('view') === 'discipline') {
+    } else if (view === 'discipline' || view === 'hours') {
       this.disciplineYear = currentAcademicYearStart()
+    }
+
+    const semester = params.get('semester')
+    if (semester === 'all') {
+      this.hoursSemester = 'all'
+    } else {
+      const parsed = Number(semester)
+      this.hoursSemester =
+        parsed === 1 || parsed === 2 ? parsed : currentSemester()
     }
 
     const discipline = params.get('discipline')
@@ -359,6 +371,10 @@ class AppState {
     this.disciplineGroup = group
   }
 
+  setHoursSemester(semester: SemesterSelection): void {
+    this.hoursSemester = semester
+  }
+
   syncUrl(push = false): void {
     if (typeof window === 'undefined') return
 
@@ -371,6 +387,13 @@ class AppState {
       }
       if (this.disciplineName) params.set('discipline', this.disciplineName)
       if (this.disciplineGroup) params.set('group', this.disciplineGroup)
+    } else if (this.view === 'hours') {
+      params.set('view', 'hours')
+      if (this.disciplineTeacher) {
+        params.set('teacher', this.disciplineTeacher)
+        params.set('year', String(this.disciplineYear))
+      }
+      params.set('semester', String(this.hoursSemester))
     } else {
       params.set('view', 'table')
       if (this.tableClient) {

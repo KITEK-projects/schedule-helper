@@ -9,8 +9,9 @@ This file contains the rules that are easy to break and expensive to fix.
 
 - Static SPA for viewing the schedule of Omsk Technical College.
 - **Svelte 5 + Vite + TypeScript**, npm, Node 22.
-- Russian UI. Two screens: **Сетка** (month grid) and **По дисциплине**
-  (teacher/discipline log).
+- Russian UI. Three screens: **Сетка** (month grid), **По дисциплине**
+  (teacher/discipline log), and **Учет часов** (hours by month + remaining
+  pairs).
 - Data comes directly from `https://app.omsktec.ru/api/schedule`; there is no
   backend.
 - Deployed to GitHub Pages under `/schedule-helper/`.
@@ -39,7 +40,7 @@ widths.
 
 ```text
 src/lib/api/          fetch wrapper, API types, cache
-src/lib/domain/       pure functions: academic calendar, ordinals, filtering
+src/lib/domain/       pure functions: academic calendar, ordinals, hours, filtering
 src/lib/state/        runes-based app state and queries
 src/lib/components/   UI components
 src/App.svelte        composition
@@ -83,6 +84,14 @@ components → state → domain + api
    next academic year in the current one.
 10. **No course calculation.** Group names contain a course digit, but it is not
     used for ordinals or UI logic.
+11. **Hours accounting = 2 academic hours per pair.** The hours table counts all
+    classes in the academic year per discipline + group, shown **by month** with
+    an annual total, like the spreadsheet. Subgroup titles (`1.История`,
+    `2.История`) share a discipline column group but count as separate classes.
+12. **Remaining pairs count only classes before today**; the annual plan per
+    discipline is a browser-local value in `localStorage` keyed by
+    `teacher + academic year + discipline`, never sent to the API or stored in
+    the URL.
 
 If a change touches any of the above, update `ARCHITECTURE.md` and add/adjust
 tests first.

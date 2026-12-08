@@ -11,9 +11,11 @@ import { app } from './lib/state/app.svelte'
 import {
   disciplineOrdinals,
   disciplineSchedule,
+  hoursSchedule,
   tableOrdinals,
   tableSchedule,
 } from './lib/state/queries.svelte'
+import { hoursPlans } from './lib/state/hours.svelte'
 import { clearCache } from './lib/api/cache'
 import type {
   DaySchedule,
@@ -106,6 +108,8 @@ function resetApp(url: string): void {
   tableOrdinals.clear()
   disciplineSchedule.clear()
   disciplineOrdinals.clear()
+  hoursSchedule.clear()
+  hoursPlans.reload()
 
   app.view = 'table'
   app.tableClient = null
@@ -115,6 +119,7 @@ function resetApp(url: string): void {
   app.disciplineYear = 2026
   app.disciplineName = ''
   app.disciplineGroup = ''
+  app.hoursSemester = 1
   app.clientsError = null
   app.clientsLoading = false
   app.theme = 'system'
@@ -352,5 +357,82 @@ describe('app integration', () => {
       screen.getByRole('button', { name: 'Следующий месяц' }),
     )
     expect(await screen.findByText('Октябрь 2026 г.')).toBeInTheDocument()
+  })
+
+  it('renders monthly hours and the remaining pairs calculator', async () => {
+    mockApi({
+      'Иванов И. И.': response('Иванов И. И.', [
+        day('2026-09-01', [
+          lesson(1, [item('История', 'ПК-11')]),
+          lesson(2, [item('История', 'ПК-12')]),
+        ]),
+        day('2026-09-03', [lesson(1, [item('История', 'ПК-11')])]),
+      ]),
+    })
+
+    await renderApp(
+      `/?view=hours&teacher=${encodeURIComponent('Иванов И. И.')}&year=2026&semester=1`,
+    )
+
+    expect(await screen.findByText('Часы за учебный год')).toBeInTheDocument()
+    expect(await screen.findByText('Осталось пар')).toBeInTheDocument()
+
+    const hoursTable = document.querySelector('.hours-table')
+    expect(hoursTable?.textContent).toContain('История')
+    expect(hoursTable?.textContent).toContain('ПК-11')
+    expect(hoursTable?.textContent).toContain('ПК-12')
+    expect(hoursTable?.textContent).toContain('Сентябрь')
+    expect(hoursTable?.textContent).toContain('6')
+    expect(
+      screen.getByRole('option', { name: 'Оба семестра' }),
+    ).toBeInTheDocument()
+
+    const row = document.querySelector('.remaining-table tbody tr')
+    const cells = row?.querySelectorAll('td')
+    expect(cells?.[1]?.textContent?.trim()).toBe('3')
+    expect(cells?.[2]?.textContent?.trim()).toBe('3')
+
+    const planInput = screen.getByLabelText(
+      'Всего пар: История',
+    ) as HTMLInputElement
+    await fireEvent.input(planInput, { target: { value: '10' } })
+
+    await waitFor(() => {
+      const updated = document.querySelector('.remaining-table tbody tr')
+      const updatedCells = updated?.querySelectorAll('td')
+      expect(updatedCells?.[4]?.textContent?.trim()).toBe('7')
+    })
+
+    const stored = JSON.parse(
+      localStorage.getItem('schedule-helper:hours-plan') ?? '{}',
+    ) as Record<string, number>
+    expect(Object.values(stored)).toContain(10)
+
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('view')).toBe('hours')
+    expect(params.get('semester')).toBe('1')
+  })
+
+  it('hides the semester column when both semesters are selected', async () => {
+    mockApi({
+      'Иванов И. И.': response('Иванов И. И.', [
+        day('2026-09-01', [lesson(1, [item('История', 'ПК-11')])]),
+      ]),
+    })
+
+    await renderApp(
+      `/?view=hours&teacher=${encodeURIComponent('Иванов И. И.')}&year=2026&semester=all`,
+    )
+
+    await screen.findByText('Осталось пар')
+
+    const headers = [
+      ...document.querySelectorAll('.remaining-table thead th'),
+    ].map((header) => header.textContent?.trim())
+    expect(headers).not.toContain('Прошло в семестре')
+    expect(headers).toContain('Прошло в году')
+
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('semester')).toBe('all')
   })
 })

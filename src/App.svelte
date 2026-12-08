@@ -4,6 +4,7 @@
   import AppHeader from './lib/components/layout/AppHeader.svelte'
   import TableView from './lib/components/table/TableView.svelte'
   import DisciplineView from './lib/components/discipline/DisciplineView.svelte'
+  import HoursView from './lib/components/hours/HoursView.svelte'
   import ErrorBanner from './lib/components/ui/ErrorBanner.svelte'
 
   onMount(() => {
@@ -30,6 +31,8 @@
 
     {#if app.view === 'table'}
       <TableView />
+    {:else if app.view === 'hours'}
+      <HoursView />
     {:else}
       <DisciplineView />
     {/if}

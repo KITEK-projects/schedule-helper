@@ -18,6 +18,11 @@ College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
    **discipline**; show every class received from the API for that discipline,
    optionally filtered by group. Each group has its own independent class
    ordinal.
+3. **Учет часов** — monthly academic hours per discipline and group (one pair =
+   two hours) with an annual total, and a remaining-pairs calculator per
+   discipline: passed this semester (or both semesters), passed in the year, an
+   editable annual plan stored in `localStorage`, and the remaining number of
+   pairs.
 
 ### Decisions locked
 
@@ -31,6 +36,13 @@ College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
   academic year**, filtered by discipline/group. No past-only default.
 - Screen one supports **both group and teacher** clients.
 - The grid always includes **Sunday**.
+- Hours accounting uses **2 academic hours per pair**, counts **all classes in
+  the academic year** (including published future classes), and shows monthly
+  rows plus the annual total, like the spreadsheet.
+- The remaining-pairs calculator counts **classes before today**; its annual
+  plan per discipline is stored in `localStorage` keyed by
+  `teacher + academic year + discipline`. The semester filter offers `1`, `2`,
+  and **both semesters** (the whole academic year).
 - URL state, dark mode, Svelte 5 + Vite + TypeScript.
 
 ### Non-goals
@@ -92,16 +104,19 @@ schedule-helper/
 │       │   ├── academic.ts          # academic year, months, weeks
 │       │   ├── ordinals.ts          # per (discipline, group) sequences
 │       │   ├── schedule.ts          # filtering, grouping, flattening
+│       │   ├── hours.ts             # monthly hours, semester ranges, remaining pairs
 │       │   ├── search.ts            # normalize, rank, highlight segments
 │       │   └── format.ts            # ru-RU dates, weekdays, counts
 │       ├── state/
 │       │   ├── app.svelte.ts        # view, client, month, filters, URL sync
-│       │   └── queries.svelte.ts    # academic-year + group-schedule queries
+│       │   ├── queries.svelte.ts    # academic-year + group-schedule queries
+│       │   └── hours.svelte.ts      # annual pair plan in localStorage
 │       └── components/
 │           ├── layout/
 │           ├── search/              # ClientCombobox, DisciplineCombobox
 │           ├── table/               # MonthGrid, WeekTable, ScheduleEntry
 │           ├── discipline/          # DisciplineView, filters, list
+│           ├── hours/               # HoursView, AnnualHoursTable, RemainingPairsTable
 │           └── ui/                  # Button, Badge, Select, Skeleton, …
 ├── public/
 │   └── favicon.svg                  # small, theme-independent
@@ -357,6 +372,7 @@ Use `URLSearchParams` with `history.replaceState` / `pushState`:
 ```text
 ?view=table&client=ПК-11&kind=group&month=2026-09
 ?view=discipline&teacher=Иванов%20И.%20И.&year=2026&discipline=История&group=ПК-11
+?view=hours&teacher=Иванов%20И.%20И.&year=2026&semester=1
 ```
 
 - `kind` is `group` or `teacher`; both screens support either client kind on the
@@ -632,6 +648,80 @@ Summary above the list:
 - API/group enrichment error: show available classes; mark missing ordinals with
   a tooltip.
 
+## 11a. Screen three — «Учет часов»
+
+### Purpose
+
+Replaces the manual “Учет часов учебной работы” spreadsheet. Two independent
+tables on one screen, both driven by the selected teacher and academic year.
+
+### Filters
+
+- **Teacher** — combobox.
+- **Academic year** — select (`2025/26`, `2026/27`, …; default current).
+- **Semester** — `1`, `2`, or **both semesters** (default: the semester
+  containing today).
+
+The teacher and academic year are shared with screen two through `AppState`;
+the semester is `?semester=1|2|all`.
+
+### Table one — monthly hours
+
+- Mirrors the spreadsheet layout: **months are rows**, discipline + group pairs
+  are columns, and the last column is the monthly total.
+- The first header row contains discipline names spanning their groups; the
+  second contains group names.
+- Rows: September–June always; July only when it has classes.
+- Cell: `2 × number of pairs` for that discipline + group in that month,
+  including published future classes.
+- Subgroup titles (`1.История`, `2.История`) share one discipline column group
+  but count as separate classes; duplicate items for the same group in the same
+  pair are deduplicated.
+- Footer: `Всего часов за год` per column and the grand total.
+- Short discipline codes (`уп.08`, `пм.09`) are displayed as `УП08`, `ПМ09`;
+  other titles are capitalized.
+- The table intentionally does not include practice or exam hours that are not
+  present in the schedule.
+
+### Table two — remaining pairs
+
+- Rows: the same disciplines, all classes in the academic year.
+- `Прошло в семестре` — pairs before today within the selected semester; hidden
+  when **both semesters** is selected.
+- `Прошло в году` — pairs before today within the academic year.
+- `Всего пар` — number input per discipline; stored in `localStorage` under
+  `schedule-helper:hours-plan` keyed by
+
+  ```text
+  teacher \u0001 academicYear \u0001 disciplineBaseKey
+  ```
+
+- `Осталось` — `plan − passed in year`; negative values mean the plan was
+  exceeded and are shown in the danger color.
+- A combined class for several groups in one slot counts as one pair for the
+  teacher.
+
+### States
+
+- No teacher: prompt to select one.
+- Loading: skeleton blocks.
+- No classes: “Занятий не найдено”.
+- API error: error banner with retry.
+- Plan not filled: remaining cells show `—`.
+
+### Testing
+
+`domain/hours.test.ts` covers:
+
+- two hours per pair, monthly rows and annual totals;
+- subgroup merging and parallel class counting;
+- duplicate suppression;
+- July included only when it has classes;
+- semester boundaries (January 31 / February 1) and “both semesters”;
+- only past classes counted for the remaining calculator;
+- combined groups counted once;
+- academic-year filtering.
+
 ## 12. UI design system
 
 ### Tokens
@@ -731,6 +821,8 @@ colors in components.
   - normalized titles;
   - missing group data does not produce fake ordinals.
 - Filtering/grouping for screen two.
+- Hours accounting: 2 hours per pair, subgroup rows, dedupe, semester split,
+  only past classes in the remaining calculator.
 - Search ranking and normalization.
 - URL parsing/serialization.
 
@@ -745,6 +837,8 @@ colors in components.
 - Month navigation and week generation (Mon–Sun).
 - Table cell with multiple entries and ordinal badges.
 - Discipline list with group chips and independent ordinals.
+- Hours screen: monthly hours table and the remaining calculator, including plan
+  persistence in `localStorage`.
 
 The integration suite is intentionally strict about the table-client callback:
 methods must be passed as arrow wrappers, not as unbound class methods.
@@ -836,6 +930,9 @@ Acceptance criteria:
 | 8   | URL state for shareable views                         | Deep links and back/forward; low implementation cost             |
 | 9   | Direct client-side API calls                          | CORS works; no backend to maintain                               |
 | 10  | Progressive ordinal enrichment                        | Teacher view stays fast; group fetches fill badges asynchronously |
+| 11  | Hours = 2 × pairs, monthly rows + annual total           | Mirrors the college spreadsheet; confirmed on 45/52 cells    |
+| 12  | Annual plan in `localStorage`, not the API               | No backend; the plan is a personal, browser-local annotation     |
+| 13  | Semester split Sep 1 – Jan 31 / Feb 1 – Jul 31 + “both”  | Covers the academic year without gaps; “both” shows the year     |
 
 ## 17. Future work
 
