@@ -87,17 +87,21 @@
 <div class="table-scroll">
   <table class="remaining-table">
     <caption class="sr-only">
-      Сколько {unit === 'hours' ? 'часов' : 'пар'} прошло и сколько осталось по каждой
-      дисциплине и группе
+      Сколько {unit === 'hours' ? 'часов' : 'пар'} стоит в расписании и сколько осталось
+      по каждой дисциплине и группе
     </caption>
     <thead>
       <tr>
         <th scope="col" class="discipline-col">Дисциплина</th>
         <th scope="col" class="group-col">Группа</th>
         {#if showSemester}
-          <th scope="col" class="num-col">Прошло в семестре</th>
+          <th scope="col" class="num-col">
+            {unit === 'hours' ? 'Часов в семестре' : 'Пар в семестре'}
+          </th>
         {/if}
-        <th scope="col" class="num-col">Прошло в году</th>
+        <th scope="col" class="num-col">
+          {unit === 'hours' ? 'Часов в году' : 'Пар в году'}
+        </th>
         <th scope="col" class="num-col">
           {unit === 'hours' ? 'Всего часов' : 'Всего пар'}
         </th>
@@ -181,8 +185,9 @@
 
 <p class="table-note">
   План сохраняется отдельно для каждой пары «дисциплина + группа». 1 пара = 2
-  часа. Остаток = всего {unit === 'hours' ? 'часов' : 'пар'} − прошло в году; отрицательное
-  значение означает, что план перевыполнен.
+  часа. Остаток = всего {unit === 'hours' ? 'часов' : 'пар'} −
+  {unit === 'hours' ? 'часов' : 'пар'} в году; отрицательное значение означает, что
+  план перевыполнен.
   {#if planTotals.filled > 0 && planTotals.filled < planTotals.total}
     Заполнено {planTotals.filled} из {planTotals.total}.
   {/if}

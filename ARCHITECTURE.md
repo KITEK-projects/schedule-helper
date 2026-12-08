@@ -39,10 +39,11 @@ College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
 - Hours accounting uses **2 academic hours per pair**, counts **all classes in
   the academic year** (including published future classes), and shows monthly
   rows plus the annual total, like the spreadsheet.
-- The remaining-pairs calculator counts **classes before today**; its annual
-  plan per discipline is stored in `localStorage` keyed by
-  `teacher + academic year + discipline`. The semester filter offers `1`, `2`,
-  and **both semesters** (the whole academic year).
+- The remaining-pairs calculator counts **all published classes in the selected
+  period** (including future ones); its annual plan per discipline + group is
+  stored in `localStorage` keyed by `teacher + academic year + discipline +
+  group`. The semester filter offers `1`, `2`, and **both semesters** (the whole
+  academic year).
 - URL state, dark mode, Svelte 5 + Vite + TypeScript.
 
 ### Non-goals
@@ -687,9 +688,10 @@ the semester is `?semester=1|2|all`.
 
 - Rows: **discipline + group** combinations, mirroring the columns of the hours
   table. `УП09` with two groups produces two independent rows.
-- `Прошло в семестре` — pairs before today within the selected semester; hidden
-  when **both semesters** is selected.
-- `Прошло в году` — pairs before today within the academic year.
+- `Пар в семестре` — pairs scheduled in the selected semester, including
+  published future classes; hidden when **both semesters** is selected.
+- `Пар в году` — pairs scheduled in the academic year, including published
+  future classes.
 - `Всего пар` — number input per discipline + group; stored in `localStorage`
   under `schedule-helper:hours-plan` keyed by
 
@@ -722,7 +724,7 @@ the semester is `?semester=1|2|all`.
 - duplicate suppression;
 - July included only when it has classes;
 - semester boundaries (January 31 / February 1) and “both semesters”;
-- only past classes counted for the remaining calculator;
+- future classes included in the remaining calculator;
 - combined groups counted once;
 - academic-year filtering.
 
@@ -826,7 +828,7 @@ colors in components.
   - missing group data does not produce fake ordinals.
 - Filtering/grouping for screen two.
 - Hours accounting: 2 hours per pair, subgroup rows, dedupe, semester split,
-  only past classes in the remaining calculator.
+  future classes included in the remaining calculator.
 - Search ranking and normalization.
 - URL parsing/serialization.
 

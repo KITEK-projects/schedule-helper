@@ -2,7 +2,7 @@
   import { app } from '../../state/app.svelte'
   import { hoursSchedule } from '../../state/queries.svelte'
   import { hoursPlans } from '../../state/hours.svelte'
-  import { getAcademicYear, todayIso } from '../../domain/academic'
+  import { getAcademicYear } from '../../domain/academic'
   import {
     buildHoursTable,
     buildRemainingPairs,
@@ -25,8 +25,8 @@
 
   type DisplayUnit = 'pairs' | 'hours'
 
-  const today = todayIso()
   let displayUnit = $state<DisplayUnit>('pairs')
+
   const teacherClient = $derived(
     app.disciplineTeacher
       ? { name: app.disciplineTeacher, kind: 'teacher' as const }
@@ -37,7 +37,7 @@
   const entries = $derived(data?.entries ?? [])
   const matrix = $derived(buildHoursTable(entries, year))
   const remaining = $derived(
-    buildRemainingPairs(entries, year, app.hoursSemester, today),
+    buildRemainingPairs(entries, year, app.hoursSemester),
   )
   const selectionRange = $derived(
     getSelectionRange(app.disciplineYear, app.hoursSemester),
@@ -162,7 +162,7 @@
       <EmptyState
         icon="graduation-cap"
         title="Выберите преподавателя"
-        description="Покажем годовые часы по дисциплинам и группам, а также сколько пар уже прошло и сколько осталось."
+        description="Покажем годовые часы по дисциплинам и группам, а также сколько пар стоит в расписании и сколько осталось."
       />
     </div>
   {:else if isLoading}
@@ -197,7 +197,7 @@
         <div class="table-title">
           <h2>{displayUnit === 'hours' ? 'Осталось часов' : 'Осталось пар'}</h2>
           <p>
-            {periodLabel} · по дисциплинам и группам, занятия до сегодняшнего дня
+            {periodLabel} · по дисциплинам и группам, включая будущие занятия
           </p>
         </div>
         <div class="table-head-actions">

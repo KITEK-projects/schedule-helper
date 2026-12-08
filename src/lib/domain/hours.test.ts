@@ -185,7 +185,7 @@ describe('semester ranges', () => {
 describe('buildRemainingPairs', () => {
   const year = getAcademicYear(2026)
 
-  it('counts only pairs before today and splits semesters', () => {
+  it('counts scheduled pairs and splits semesters', () => {
     const table = buildRemainingPairs(
       [
         entry({ date: '2026-09-10' }),
@@ -196,14 +196,13 @@ describe('buildRemainingPairs', () => {
       ],
       year,
       1,
-      '2026-12-15',
     )
 
     expect(table.rows).toHaveLength(1)
     expect(table.rows[0].semesterPairs).toBe(2)
-    expect(table.rows[0].yearPairs).toBe(2)
+    expect(table.rows[0].yearPairs).toBe(4)
     expect(table.totalSemesterPairs).toBe(2)
-    expect(table.totalYearPairs).toBe(2)
+    expect(table.totalYearPairs).toBe(4)
   })
 
   it('counts each group in its own row', () => {
@@ -214,7 +213,6 @@ describe('buildRemainingPairs', () => {
       ],
       year,
       1,
-      '2026-12-15',
     )
 
     expect(table.rows.map((row) => row.group)).toEqual(['ПК-11', 'ПК-12'])
@@ -230,7 +228,6 @@ describe('buildRemainingPairs', () => {
       ],
       year,
       1,
-      '2026-12-15',
     )
 
     expect(table.rows).toHaveLength(2)
@@ -258,7 +255,6 @@ describe('buildRemainingPairs', () => {
       ],
       year,
       1,
-      '2026-12-15',
     )
 
     expect(table.rows).toHaveLength(2)
@@ -278,35 +274,41 @@ describe('buildRemainingPairs', () => {
       ],
       year,
       'all',
-      '2027-06-01',
     )
 
     expect(table.rows[0].semesterPairs).toBe(2)
     expect(table.rows[0].yearPairs).toBe(2)
   })
 
-  it('shows disciplines that only have future classes', () => {
+  it('counts future classes too', () => {
     const table = buildRemainingPairs(
       [entry({ date: '2027-03-01', discipline: 'Математика' })],
       year,
       1,
-      '2026-12-15',
     )
 
     expect(table.rows).toHaveLength(1)
     expect(table.rows[0].name).toBe('Математика')
     expect(table.rows[0].group).toBe('ПК-11')
-    expect(table.rows[0].yearPairs).toBe(0)
+    expect(table.rows[0].semesterPairs).toBe(0)
+    expect(table.rows[0].yearPairs).toBe(1)
   })
 
   it('ignores classes outside the academic year', () => {
-    const table = buildRemainingPairs(
-      [entry({ date: '2027-09-01' })],
-      year,
-      1,
-      '2028-01-01',
-    )
+    const table = buildRemainingPairs([entry({ date: '2027-09-01' })], year, 1)
 
     expect(table.rows).toHaveLength(0)
+  })
+
+  it('reconciles with the hours table', () => {
+    const entries = [
+      entry({ date: '2026-09-01', discipline: 'УП09', group: 'ИСР-31' }),
+      entry({ date: '2026-12-10', discipline: 'УП09', group: 'ИСР-31' }),
+    ]
+    const matrix = buildHoursTable(entries, year)
+    const remaining = buildRemainingPairs(entries, year, 1)
+
+    const group = matrix.disciplines[0].groups[0]
+    expect(group.totalHours / HOURS_PER_PAIR).toBe(remaining.rows[0].yearPairs)
   })
 })

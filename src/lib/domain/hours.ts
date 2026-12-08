@@ -265,15 +265,14 @@ export interface RemainingPairsTable {
 }
 
 /**
- * Pairs that have already happened (before `today`) per discipline + group.
- * Rows mirror the columns of the hours table, so "УП09" with two groups
- * produces two independent rows.
+ * Pairs scheduled in the academic year per discipline + group. Rows mirror the
+ * columns of the hours table, so "УП09" with two groups produces two
+ * independent rows. Published future classes are included.
  */
 export function buildRemainingPairs(
   entries: ClassEntry[],
   year: AcademicYear,
   selection: SemesterSelection,
-  today: string,
 ): RemainingPairsTable {
   const selectionRange = getSelectionRange(year.startYear, selection)
   const rowsByKey = new Map<string, RemainingPairsRow>()
@@ -297,8 +296,6 @@ export function buildRemainingPairs(
       }
       rowsByKey.set(key, row)
     }
-
-    if (entry.date >= today) continue
 
     const occurrence = `${entry.date}\u0001${entry.lessonNumber}\u0001${entry.disciplineKey}\u0001${entry.group}`
     if (seen.has(occurrence)) continue

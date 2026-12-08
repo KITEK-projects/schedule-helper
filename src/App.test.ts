@@ -439,8 +439,8 @@ describe('app integration', () => {
     const headers = [
       ...document.querySelectorAll('.remaining-table thead th'),
     ].map((header) => header.textContent?.trim())
-    expect(headers).not.toContain('Прошло в семестре')
-    expect(headers).toContain('Прошло в году')
+    expect(headers).not.toContain('Пар в семестре')
+    expect(headers).toContain('Пар в году')
 
     const params = new URLSearchParams(window.location.search)
     expect(params.get('semester')).toBe('all')
