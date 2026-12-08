@@ -6,17 +6,23 @@
   import { colorIndex } from '../../domain/color'
   import Icon from '../ui/Icon.svelte'
 
+  type DisplayUnit = 'pairs' | 'hours'
+
   let {
     table,
     planFor,
     onPlanInput,
     showSemester = true,
+    unit = 'pairs',
   }: {
     table: RemainingPairsData
     planFor: (key: string) => number | null
-    onPlanInput: (key: string, raw: string) => void
+    onPlanInput: (key: string, value: number | null) => void
     showSemester?: boolean
+    unit?: DisplayUnit
   } = $props()
+
+  const factor = $derived(unit === 'hours' ? 2 : 1)
 
   const planTotals = $derived.by(() => {
     let sum = 0
@@ -45,6 +51,23 @@
     return plan === null ? null : plan - row.yearPairs
   }
 
+  function planDisplay(row: RemainingPairsRow): number | '' {
+    const plan = planFor(row.key)
+    return plan === null ? '' : plan * factor
+  }
+
+  function handlePlanInput(key: string, raw: string): void {
+    const trimmed = raw.trim()
+    if (trimmed === '') {
+      onPlanInput(key, null)
+      return
+    }
+
+    const value = Number(trimmed)
+    if (!Number.isFinite(value)) return
+    onPlanInput(key, Math.round(value / factor))
+  }
+
   function remainingText(value: number): string {
     return value < 0 ? `−${Math.abs(value)}` : String(value)
   }
@@ -64,7 +87,8 @@
 <div class="table-scroll">
   <table class="remaining-table">
     <caption class="sr-only">
-      Сколько пар прошло и сколько осталось по каждой дисциплине и группе
+      Сколько {unit === 'hours' ? 'часов' : 'пар'} прошло и сколько осталось по каждой
+      дисциплине и группе
     </caption>
     <thead>
       <tr>
@@ -74,13 +98,16 @@
           <th scope="col" class="num-col">Прошло в семестре</th>
         {/if}
         <th scope="col" class="num-col">Прошло в году</th>
-        <th scope="col" class="num-col">Всего пар</th>
+        <th scope="col" class="num-col">
+          {unit === 'hours' ? 'Всего часов' : 'Всего пар'}
+        </th>
         <th scope="col" class="num-col">Осталось</th>
       </tr>
     </thead>
     <tbody>
       {#each table.rows as row (row.key)}
         {@const remaining = remainingFor(row)}
+        {@const remainingValue = remaining === null ? null : remaining * factor}
         <tr>
           <th scope="row" class="discipline-col accent-{colorIndex(row.key)}">
             <span class="disc-dot" aria-hidden="true"></span>
@@ -93,28 +120,30 @@
             </span>
           </td>
           {#if showSemester}
-            <td class="num-cell">{row.semesterPairs}</td>
+            <td class="num-cell">{row.semesterPairs * factor}</td>
           {/if}
-          <td class="num-cell">{row.yearPairs}</td>
+          <td class="num-cell">{row.yearPairs * factor}</td>
           <td class="num-cell plan-cell">
             <input
               class="plan-input"
               type="number"
               min="0"
-              step="1"
+              step={factor}
               inputmode="numeric"
-              aria-label="Всего пар: {row.name}, {row.group}"
-              value={planFor(row.key) ?? ''}
+              aria-label="Всего {unit === 'hours'
+                ? 'часов'
+                : 'пар'}: {row.name}, {row.group}"
+              value={planDisplay(row)}
               oninput={(event) =>
-                onPlanInput(row.key, event.currentTarget.value)}
+                handlePlanInput(row.key, event.currentTarget.value)}
             />
           </td>
           <td class="num-cell">
-            {#if remaining === null}
+            {#if remainingValue === null}
               <span class="empty">—</span>
             {:else}
-              <span class="remain-pill {remainingClass(remaining)}">
-                {remainingText(remaining)}
+              <span class="remain-pill {remainingClass(remainingValue)}">
+                {remainingText(remainingValue)}
               </span>
             {/if}
           </td>
@@ -126,22 +155,22 @@
         <th scope="row" class="discipline-col">Итого</th>
         <td class="group-col"></td>
         {#if showSemester}
-          <td class="num-cell">{table.totalSemesterPairs}</td>
+          <td class="num-cell">{table.totalSemesterPairs * factor}</td>
         {/if}
-        <td class="num-cell">{table.totalYearPairs}</td>
+        <td class="num-cell">{table.totalYearPairs * factor}</td>
         <td class="num-cell">
           {#if planTotals.filled === 0}
             <span class="empty">—</span>
           {:else}
-            {planTotals.sum}
+            {planTotals.sum * factor}
           {/if}
         </td>
         <td class="num-cell">
           {#if planTotals.filled === 0}
             <span class="empty">—</span>
           {:else}
-            <span class="remain-pill {remainingClass(totalRemaining)}">
-              {remainingText(totalRemaining)}
+            <span class="remain-pill {remainingClass(totalRemaining * factor)}">
+              {remainingText(totalRemaining * factor)}
             </span>
           {/if}
         </td>
@@ -151,9 +180,9 @@
 </div>
 
 <p class="table-note">
-  План сохраняется отдельно для каждой пары «дисциплина + группа». Остаток =
-  всего пар − прошло в году; отрицательное значение означает, что план
-  перевыполнен.
+  План сохраняется отдельно для каждой пары «дисциплина + группа». 1 пара = 2
+  часа. Остаток = всего {unit === 'hours' ? 'часов' : 'пар'} − прошло в году; отрицательное
+  значение означает, что план перевыполнен.
   {#if planTotals.filled > 0 && planTotals.filled < planTotals.total}
     Заполнено {planTotals.filled} из {planTotals.total}.
   {/if}

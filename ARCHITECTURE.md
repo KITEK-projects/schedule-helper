@@ -699,6 +699,8 @@ the semester is `?semester=1|2|all`.
 
 - `Осталось` — `plan − passed in year`; negative values mean the plan was
   exceeded and are shown in the danger color.
+- A radio switch toggles the whole table between **pairs** and **hours**
+  (`1 pair = 2 hours`); the plan is always stored in pairs.
 - Deduplication is per `date + pair + original discipline title + group`, the
   same as in the hours table, so a combined class appears once in each of its
   group rows.

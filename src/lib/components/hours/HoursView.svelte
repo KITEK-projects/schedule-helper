@@ -23,7 +23,10 @@
   import EmptyState from '../ui/EmptyState.svelte'
   import Skeleton from '../ui/Skeleton.svelte'
 
+  type DisplayUnit = 'pairs' | 'hours'
+
   const today = todayIso()
+  let displayUnit = $state<DisplayUnit>('pairs')
   const teacherClient = $derived(
     app.disciplineTeacher
       ? { name: app.disciplineTeacher, kind: 'teacher' as const }
@@ -63,9 +66,7 @@
     return hoursPlans.get(app.disciplineTeacher, app.disciplineYear, columnKey)
   }
 
-  function setPlan(columnKey: string, raw: string): void {
-    const trimmed = raw.trim()
-    const value = trimmed === '' ? null : Number(trimmed)
+  function setPlan(columnKey: string, value: number | null): void {
     hoursPlans.set(app.disciplineTeacher, app.disciplineYear, columnKey, value)
   }
 </script>
@@ -194,20 +195,51 @@
     <section class="table-card card">
       <header class="table-head">
         <div class="table-title">
-          <h2>Осталось пар</h2>
+          <h2>{displayUnit === 'hours' ? 'Осталось часов' : 'Осталось пар'}</h2>
           <p>
             {periodLabel} · по дисциплинам и группам, занятия до сегодняшнего дня
           </p>
         </div>
-        <Badge variant="neutral">
-          {formatPairs(remaining.totalYearPairs)} за год
-        </Badge>
+        <div class="table-head-actions">
+          <div
+            class="unit-toggle"
+            role="radiogroup"
+            aria-label="Единицы измерения"
+          >
+            <label class="unit-option" class:active={displayUnit === 'pairs'}>
+              <input
+                type="radio"
+                name="hours-unit"
+                value="pairs"
+                checked={displayUnit === 'pairs'}
+                onchange={() => (displayUnit = 'pairs')}
+              />
+              <span>Пары</span>
+            </label>
+            <label class="unit-option" class:active={displayUnit === 'hours'}>
+              <input
+                type="radio"
+                name="hours-unit"
+                value="hours"
+                checked={displayUnit === 'hours'}
+                onchange={() => (displayUnit = 'hours')}
+              />
+              <span>Часы</span>
+            </label>
+          </div>
+          <Badge variant="neutral">
+            {displayUnit === 'hours'
+              ? `${remaining.totalYearPairs * 2} ч`
+              : formatPairs(remaining.totalYearPairs)} за год
+          </Badge>
+        </div>
       </header>
       <RemainingPairsTable
         table={remaining}
         {planFor}
         onPlanInput={setPlan}
         showSemester={showSemesterColumn}
+        unit={displayUnit}
       />
     </section>
   {/if}
@@ -321,6 +353,63 @@
     color: var(--text-faint);
   }
 
+  .table-head-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .unit-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  .unit-option {
+    position: relative;
+    display: inline-flex;
+    cursor: pointer;
+  }
+
+  .unit-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .unit-option span {
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .unit-option:hover span {
+    color: var(--text);
+  }
+
+  .unit-option.active span {
+    background: var(--primary-soft);
+    color: var(--primary-text);
+  }
+
+  .unit-option input:focus-visible + span {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
   .skeleton-list {
     display: flex;
     flex-direction: column;
@@ -360,6 +449,11 @@
       align-items: flex-start;
       flex-direction: column;
       gap: 8px;
+    }
+
+    .table-head-actions {
+      width: 100%;
+      justify-content: space-between;
     }
   }
 </style>

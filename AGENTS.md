@@ -92,7 +92,8 @@ components → state → domain + api
     table columns, and only for classes before today. The annual plan per
     discipline + group is a browser-local value in `localStorage` keyed by
     `teacher + academic year + discipline + group`, never sent to the API or
-    stored in the URL.
+    stored in the URL. The table can be viewed in pairs or hours; the stored
+    plan is always in pairs.
 
 If a change touches any of the above, update `ARCHITECTURE.md` and add/adjust
 tests first.

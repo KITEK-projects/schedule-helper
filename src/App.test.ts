@@ -445,4 +445,58 @@ describe('app integration', () => {
     const params = new URLSearchParams(window.location.search)
     expect(params.get('semester')).toBe('all')
   })
+
+  it('switches the remaining table between pairs and hours', async () => {
+    mockApi({
+      'Иванов И. И.': response('Иванов И. И.', [
+        day('2026-09-01', [lesson(1, [item('История', 'ПК-11')])]),
+      ]),
+    })
+
+    await renderApp(
+      `/?view=hours&teacher=${encodeURIComponent('Иванов И. И.')}&year=2026&semester=1`,
+    )
+
+    await screen.findByText('Осталось пар')
+
+    const planInput = screen.getByLabelText(
+      'Всего пар: История, ПК-11',
+    ) as HTMLInputElement
+    await fireEvent.input(planInput, { target: { value: '10' } })
+
+    await fireEvent.click(screen.getByLabelText('Часы'))
+
+    await waitFor(() => {
+      expect(screen.getByText('Осталось часов')).toBeInTheDocument()
+    })
+
+    const table = document.querySelector('.remaining-table')
+    expect(table?.textContent).toContain('Всего часов')
+
+    const cells = document.querySelectorAll('.remaining-table tbody tr td')
+    expect(cells[1]?.textContent?.trim()).toBe('2')
+    expect(cells[2]?.textContent?.trim()).toBe('2')
+    expect(cells[3]?.querySelector<HTMLInputElement>('input')?.value).toBe('20')
+    expect(cells[4]?.textContent?.trim()).toBe('18')
+
+    const hoursInput = screen.getByLabelText(
+      'Всего часов: История, ПК-11',
+    ) as HTMLInputElement
+    await fireEvent.input(hoursInput, { target: { value: '40' } })
+
+    await waitFor(() => {
+      const updated = document.querySelectorAll('.remaining-table tbody tr td')
+      expect(updated[4]?.textContent?.trim()).toBe('38')
+    })
+
+    await fireEvent.click(screen.getByLabelText('Пары'))
+
+    await waitFor(() => {
+      expect(screen.getByText('Осталось пар')).toBeInTheDocument()
+    })
+    expect(
+      (screen.getByLabelText('Всего пар: История, ПК-11') as HTMLInputElement)
+        .value,
+    ).toBe('20')
+  })
 })
