@@ -251,8 +251,9 @@ export function currentSemester(now = new Date()): Semester {
 
 export interface RemainingPairsRow {
   key: string
+  disciplineKey: string
   name: string
-  groups: string[]
+  group: string
   semesterPairs: number
   yearPairs: number
 }
@@ -264,9 +265,9 @@ export interface RemainingPairsTable {
 }
 
 /**
- * Pairs that have already happened (before `today`) per discipline. A combined
- * class for several groups in one slot counts once, so this is the teacher's
- * own pair count rather than the sum of group columns.
+ * Pairs that have already happened (before `today`) per discipline + group.
+ * Rows mirror the columns of the hours table, so "УП09" with two groups
+ * produces two independent rows.
  */
 export function buildRemainingPairs(
   entries: ClassEntry[],
@@ -280,28 +281,26 @@ export function buildRemainingPairs(
 
   for (const entry of entries) {
     if (!isDateInAcademicYear(entry.date, year)) continue
-    const key = disciplineBaseKey(entry.discipline)
-    if (!key) continue
+    const disciplineKey = disciplineBaseKey(entry.discipline)
+    if (!disciplineKey || !entry.group) continue
 
+    const key = hoursColumnKey(disciplineKey, entry.group)
     let row = rowsByKey.get(key)
     if (!row) {
       row = {
         key,
+        disciplineKey,
         name: disciplineDisplayName(entry.discipline),
-        groups: [],
+        group: entry.group,
         semesterPairs: 0,
         yearPairs: 0,
       }
       rowsByKey.set(key, row)
     }
 
-    if (entry.group && !row.groups.includes(entry.group)) {
-      row.groups.push(entry.group)
-    }
-
     if (entry.date >= today) continue
 
-    const occurrence = `${entry.date}\u0001${entry.lessonNumber}\u0001${key}`
+    const occurrence = `${entry.date}\u0001${entry.lessonNumber}\u0001${entry.disciplineKey}\u0001${entry.group}`
     if (seen.has(occurrence)) continue
     seen.add(occurrence)
 
@@ -315,11 +314,11 @@ export function buildRemainingPairs(
   }
 
   const rows = [...rowsByKey.values()].sort(
-    (a, b) => a.name.localeCompare(b.name, 'ru') || a.key.localeCompare(b.key),
+    (a, b) =>
+      a.name.localeCompare(b.name, 'ru') ||
+      a.group.localeCompare(b.group, 'ru') ||
+      a.disciplineKey.localeCompare(b.disciplineKey),
   )
-  for (const row of rows) {
-    row.groups.sort((a, b) => a.localeCompare(b, 'ru'))
-  }
 
   return {
     rows,

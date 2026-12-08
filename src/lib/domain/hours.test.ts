@@ -206,7 +206,7 @@ describe('buildRemainingPairs', () => {
     expect(table.totalYearPairs).toBe(2)
   })
 
-  it('counts a combined class for several groups once', () => {
+  it('counts each group in its own row', () => {
     const table = buildRemainingPairs(
       [
         entry({ date: '2026-09-01', group: 'ПК-11' }),
@@ -217,8 +217,9 @@ describe('buildRemainingPairs', () => {
       '2026-12-15',
     )
 
-    expect(table.rows[0].groups).toEqual(['ПК-11', 'ПК-12'])
-    expect(table.rows[0].yearPairs).toBe(1)
+    expect(table.rows.map((row) => row.group)).toEqual(['ПК-11', 'ПК-12'])
+    expect(table.rows.map((row) => row.yearPairs)).toEqual([1, 1])
+    expect(table.totalYearPairs).toBe(2)
   })
 
   it('counts separate slots separately', () => {
@@ -232,7 +233,41 @@ describe('buildRemainingPairs', () => {
       '2026-12-15',
     )
 
+    expect(table.rows).toHaveLength(2)
+    expect(table.rows.every((row) => row.yearPairs === 1)).toBe(true)
+  })
+
+  it('builds independent rows for two groups of one discipline', () => {
+    const table = buildRemainingPairs(
+      [
+        entry({
+          date: '2026-09-01',
+          discipline: 'УП09',
+          group: 'ИСР-31',
+        }),
+        entry({
+          date: '2026-09-03',
+          discipline: 'УП09',
+          group: 'ИСР-31',
+        }),
+        entry({
+          date: '2026-09-02',
+          discipline: 'УП09',
+          group: 'ИСР-32',
+        }),
+      ],
+      year,
+      1,
+      '2026-12-15',
+    )
+
+    expect(table.rows).toHaveLength(2)
+    expect(table.rows.map((row) => `${row.name} ${row.group}`)).toEqual([
+      'УП09 ИСР-31',
+      'УП09 ИСР-32',
+    ])
     expect(table.rows[0].yearPairs).toBe(2)
+    expect(table.rows[1].yearPairs).toBe(1)
   })
 
   it('treats both semesters as the whole academic year', () => {
@@ -260,7 +295,7 @@ describe('buildRemainingPairs', () => {
 
     expect(table.rows).toHaveLength(1)
     expect(table.rows[0].name).toBe('Математика')
-    expect(table.rows[0].groups).toEqual(['ПК-11'])
+    expect(table.rows[0].group).toBe('ПК-11')
     expect(table.rows[0].yearPairs).toBe(0)
   })
 

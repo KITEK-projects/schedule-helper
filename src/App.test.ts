@@ -387,20 +387,30 @@ describe('app integration', () => {
       screen.getByRole('option', { name: 'Оба семестра' }),
     ).toBeInTheDocument()
 
-    const row = document.querySelector('.remaining-table tbody tr')
-    const cells = row?.querySelectorAll('td')
-    expect(cells?.[1]?.textContent?.trim()).toBe('3')
-    expect(cells?.[2]?.textContent?.trim()).toBe('3')
+    const rows = document.querySelectorAll('.remaining-table tbody tr')
+    expect(rows).toHaveLength(2)
+
+    const firstCells = rows[0].querySelectorAll('td')
+    expect(firstCells[0].textContent).toContain('ПК-11')
+    expect(firstCells[1]?.textContent?.trim()).toBe('2')
+    expect(firstCells[2]?.textContent?.trim()).toBe('2')
+
+    const secondCells = rows[1].querySelectorAll('td')
+    expect(secondCells[0].textContent).toContain('ПК-12')
+    expect(secondCells[1]?.textContent?.trim()).toBe('1')
+    expect(secondCells[2]?.textContent?.trim()).toBe('1')
 
     const planInput = screen.getByLabelText(
-      'Всего пар: История',
+      'Всего пар: История, ПК-11',
     ) as HTMLInputElement
     await fireEvent.input(planInput, { target: { value: '10' } })
 
     await waitFor(() => {
-      const updated = document.querySelector('.remaining-table tbody tr')
+      const updated = document.querySelectorAll(
+        '.remaining-table tbody tr',
+      )[0]
       const updatedCells = updated?.querySelectorAll('td')
-      expect(updatedCells?.[4]?.textContent?.trim()).toBe('7')
+      expect(updatedCells?.[4]?.textContent?.trim()).toBe('8')
     })
 
     const stored = JSON.parse(

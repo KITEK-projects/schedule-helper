@@ -3,9 +3,9 @@ const STORAGE_KEY = 'schedule-helper:hours-plan'
 export function planStorageKey(
   teacher: string,
   startYear: number,
-  disciplineKey: string,
+  columnKey: string,
 ): string {
-  return `${teacher}\u0001${startYear}\u0001${disciplineKey}`
+  return `${teacher}\u0001${startYear}\u0001${columnKey}`
 }
 
 function readPlanMap(): Record<string, number> {
@@ -43,25 +43,21 @@ function writePlanMap(values: Record<string, number>): void {
 class HoursPlanStore {
   values = $state<Record<string, number>>(readPlanMap())
 
-  get(
-    teacher: string,
-    startYear: number,
-    disciplineKey: string,
-  ): number | null {
+  get(teacher: string, startYear: number, columnKey: string): number | null {
     if (!teacher) return null
-    const value = this.values[planStorageKey(teacher, startYear, disciplineKey)]
+    const value = this.values[planStorageKey(teacher, startYear, columnKey)]
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }
 
   set(
     teacher: string,
     startYear: number,
-    disciplineKey: string,
+    columnKey: string,
     value: number | null,
   ): void {
     if (!teacher) return
 
-    const key = planStorageKey(teacher, startYear, disciplineKey)
+    const key = planStorageKey(teacher, startYear, columnKey)
     const next = { ...this.values }
     if (value === null || !Number.isFinite(value)) {
       delete next[key]

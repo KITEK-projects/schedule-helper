@@ -88,10 +88,11 @@ components → state → domain + api
     classes in the academic year per discipline + group, shown **by month** with
     an annual total, like the spreadsheet. Subgroup titles (`1.История`,
     `2.История`) share a discipline column group but count as separate classes.
-12. **Remaining pairs count only classes before today**; the annual plan per
-    discipline is a browser-local value in `localStorage` keyed by
-    `teacher + academic year + discipline`, never sent to the API or stored in
-    the URL.
+12. **Remaining pairs are counted per discipline + group**, mirroring the hours
+    table columns, and only for classes before today. The annual plan per
+    discipline + group is a browser-local value in `localStorage` keyed by
+    `teacher + academic year + discipline + group`, never sent to the API or
+    stored in the URL.
 
 If a change touches any of the above, update `ARCHITECTURE.md` and add/adjust
 tests first.

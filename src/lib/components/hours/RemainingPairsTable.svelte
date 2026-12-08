@@ -64,12 +64,12 @@
 <div class="table-scroll">
   <table class="remaining-table">
     <caption class="sr-only">
-      Сколько пар прошло и сколько осталось по каждой дисциплине
+      Сколько пар прошло и сколько осталось по каждой дисциплине и группе
     </caption>
     <thead>
       <tr>
         <th scope="col" class="discipline-col">Дисциплина</th>
-        <th scope="col" class="groups-col">Группы</th>
+        <th scope="col" class="group-col">Группа</th>
         {#if showSemester}
           <th scope="col" class="num-col">Прошло в семестре</th>
         {/if}
@@ -86,8 +86,11 @@
             <span class="disc-dot" aria-hidden="true"></span>
             <span class="disc-name">{row.name}</span>
           </th>
-          <td class="groups-col" title={row.groups.join(', ')}>
-            {row.groups.join(', ')}
+          <td class="group-col">
+            <span class="group-pill accent-{colorIndex(row.group)}">
+              <span class="group-dot" aria-hidden="true"></span>
+              {row.group}
+            </span>
           </td>
           {#if showSemester}
             <td class="num-cell">{row.semesterPairs}</td>
@@ -100,7 +103,7 @@
               min="0"
               step="1"
               inputmode="numeric"
-              aria-label="Всего пар: {row.name}"
+              aria-label="Всего пар: {row.name}, {row.group}"
               value={planFor(row.key) ?? ''}
               oninput={(event) =>
                 onPlanInput(row.key, event.currentTarget.value)}
@@ -121,7 +124,7 @@
     <tfoot>
       <tr>
         <th scope="row" class="discipline-col">Итого</th>
-        <td class="groups-col"></td>
+        <td class="group-col"></td>
         {#if showSemester}
           <td class="num-cell">{table.totalSemesterPairs}</td>
         {/if}
@@ -148,8 +151,9 @@
 </div>
 
 <p class="table-note">
-  План сохраняется в этом браузере. Остаток = всего пар − прошло в году;
-  отрицательное значение означает, что план перевыполнен.
+  План сохраняется отдельно для каждой пары «дисциплина + группа». Остаток =
+  всего пар − прошло в году; отрицательное значение означает, что план
+  перевыполнен.
   {#if planTotals.filled > 0 && planTotals.filled < planTotals.total}
     Заполнено {planTotals.filled} из {planTotals.total}.
   {/if}
@@ -197,7 +201,7 @@
   }
 
   thead .discipline-col,
-  thead .groups-col {
+  thead .group-col {
     text-align: left;
   }
 
@@ -233,12 +237,30 @@
     vertical-align: 1px;
   }
 
-  .groups-col {
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text-faint);
-    font-size: 12px;
+  .group-col {
+    width: 130px;
+    text-align: left;
+  }
+
+  .group-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .group-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 
   .num-col,

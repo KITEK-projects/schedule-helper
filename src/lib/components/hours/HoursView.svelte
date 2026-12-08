@@ -59,14 +59,14 @@
     void hoursSchedule.load(teacherClient, app.disciplineYear, true)
   }
 
-  function planFor(key: string): number | null {
-    return hoursPlans.get(app.disciplineTeacher, app.disciplineYear, key)
+  function planFor(columnKey: string): number | null {
+    return hoursPlans.get(app.disciplineTeacher, app.disciplineYear, columnKey)
   }
 
-  function setPlan(key: string, raw: string): void {
+  function setPlan(columnKey: string, raw: string): void {
     const trimmed = raw.trim()
     const value = trimmed === '' ? null : Number(trimmed)
-    hoursPlans.set(app.disciplineTeacher, app.disciplineYear, key, value)
+    hoursPlans.set(app.disciplineTeacher, app.disciplineYear, columnKey, value)
   }
 </script>
 
@@ -196,7 +196,7 @@
         <div class="table-title">
           <h2>Осталось пар</h2>
           <p>
-            {periodLabel} · считаются занятия до сегодняшнего дня
+            {periodLabel} · по дисциплинам и группам, занятия до сегодняшнего дня
           </p>
         </div>
         <Badge variant="neutral">

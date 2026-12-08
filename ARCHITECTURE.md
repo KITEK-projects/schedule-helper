@@ -685,21 +685,23 @@ the semester is `?semester=1|2|all`.
 
 ### Table two — remaining pairs
 
-- Rows: the same disciplines, all classes in the academic year.
+- Rows: **discipline + group** combinations, mirroring the columns of the hours
+  table. `УП09` with two groups produces two independent rows.
 - `Прошло в семестре` — pairs before today within the selected semester; hidden
   when **both semesters** is selected.
 - `Прошло в году` — pairs before today within the academic year.
-- `Всего пар` — number input per discipline; stored in `localStorage` under
-  `schedule-helper:hours-plan` keyed by
+- `Всего пар` — number input per discipline + group; stored in `localStorage`
+  under `schedule-helper:hours-plan` keyed by
 
   ```text
-  teacher \u0001 academicYear \u0001 disciplineBaseKey
+  teacher \u0001 academicYear \u0001 disciplineBaseKey \u0001 group
   ```
 
 - `Осталось` — `plan − passed in year`; negative values mean the plan was
   exceeded and are shown in the danger color.
-- A combined class for several groups in one slot counts as one pair for the
-  teacher.
+- Deduplication is per `date + pair + original discipline title + group`, the
+  same as in the hours table, so a combined class appears once in each of its
+  group rows.
 
 ### States
 
