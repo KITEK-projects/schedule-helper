@@ -7,7 +7,8 @@ This file contains the rules that are easy to break and expensive to fix.
 
 ## Project snapshot
 
-- Static SPA for viewing the schedule of Omsk Technical College.
+- Static SPA for viewing the schedule of the College of Innovative Technologies
+  of Economics and Commerce.
 - **Svelte 5 + Vite + TypeScript**, npm, Node 22.
 - Russian UI. Three screens: **Сетка** (month grid), **По дисциплине**
   (teacher/discipline log), and **Учет часов** (hours by month + remaining
@@ -62,17 +63,20 @@ components → state → domain + api
 1. **Academic year = September 1 – July 31.** Ordinals reset on September 1.
    January–July belongs to the academic year that started the previous
    September.
-2. **Ordinal identity is `(discipline, group)`**, not teacher-global and not
-   course-based. Each group has its own independent sequence.
-3. **The group schedule is the source of truth for ordinals.** Two teachers can
-   share the same subject for a group; the class counts **once** in that group's
-   sequence. Fetch the group's academic-year schedule and count from it.
+2. **Ordinal identity is `(discipline, group, teacher)`**, not group-global and
+   not course-based. Each teacher has an independent sequence for each
+   discipline + group.
+3. **The selected client's academic-year schedule is the source of truth.**
+   Build the index from the already-loaded `ClassEntry[]`: in a teacher view only
+   that teacher's classes count; in a group view every teacher gets their own
+   counter. Do not fetch group schedules just to compute ordinals.
 4. **One pair = one class.** Two consecutive pairs of the same discipline are two
-   classes. Multiple items in the same slot for the same group + discipline are
-   **one** class (dedupe by date + pair + discipline + group).
-5. **Never approximate ordinals from teacher-only data.** If group data is
-   loading, show a placeholder; if it fails, show no badge plus a tooltip. Do not
-   silently number from the teacher's subset.
+   classes. Multiple items in the same slot for the same group + discipline +
+   teacher are **one** class (dedupe by date + pair + discipline + group +
+   teacher). A co-taught slot counts once for each teacher.
+5. **Show per-teacher numbers in the group view.** If several teachers share a
+   slot, show their numbers separately (`№10/12` in the cell, full names in the
+   tooltip/modal). Do not merge them into one group-wide number.
 6. **Screen two shows all classes received from the API within the selected
    academic year**, filtered by discipline and optional group. Do not add a
    past-only default. Future published classes are shown too.
@@ -110,9 +114,8 @@ tests first.
 - Earliest available data is **2025-09-01**; offer academic years from 2025/26.
 - Cache per `client + academic year` (10 min TTL). Deduplicate concurrent
   requests, ignore stale responses with request ids, and use the HTTP timeout.
-- For teacher ordinals, fetch only the groups relevant to the visible month
-  (grid) or selected discipline (log). Limit concurrency (≈4). Never fetch all
-  groups.
+- Ordinals are computed from the selected client's already-loaded academic-year
+  entries. Do not fetch extra group schedules just to compute ordinals.
 - Normalize failures through `ApiError`; show short Russian messages with retry.
 - Display `last_update` as “обновлено …”.
 
@@ -154,7 +157,8 @@ tests first.
 - Use semantic `<table>` markup for the grid: `<caption>`, `<th scope="col">`
   for dates, `<th scope="row">` for pairs, `<td>` for entries.
 - Ordinals are badges inside each entry (`№ 12`), not a separate narrow column.
-- Multiple groups in one cell/row each get their own ordinal badge.
+- Multiple groups or co-teachers in one entry each get their own ordinal (or a
+  combined `№N/M` badge with names in the tooltip/modal).
 - Show daily class counts in the grid footer.
 - Stable color per group (teacher view) or discipline (group view); accessible
   contrast.
@@ -190,10 +194,11 @@ tests first.
 - Bug fixes require a regression test when practical.
 - Minimum ordinal tests:
   - independent counters for two groups;
+  - independent counters for two teachers in the same group;
   - double pair = two classes;
-  - same group + discipline + slot deduped;
-  - two teachers sharing a subject count once;
-  - two teachers in different slots count separately;
+  - same group + discipline + slot + teacher deduped;
+  - two teachers sharing a subject each count the shared slot once;
+  - another teacher's class does not shift the selected teacher's sequence;
   - reset on September 1;
   - classes outside the academic year ignored.
 - Test month/week generation includes Sunday.
@@ -212,12 +217,13 @@ tests first.
 ## Do not
 
 - Do not add a backend, API proxy, database, or auth.
-- Do not compute ordinals per teacher or per course.
-- Do not count a shared-subject class twice for one group.
+- Do not compute ordinals per course.
+- Do not merge different teachers into one group-wide sequence.
+- Do not count a co-taught slot twice for the same teacher.
 - Do not hide Sunday or make it optional.
 - Do not switch screen two to past-only by default.
 - Do not use `innerHTML`/`{@html}` for API data.
-- Do not fetch all groups for a teacher.
+- Do not fetch group schedules just to compute ordinals.
 - Do not hardcode `/schedule-helper/` in components; use the Vite base.
 - Do not add a router or SvelteKit for the two-view SPA.
 - Do not introduce Tailwind or a UI kit without a documented decision.

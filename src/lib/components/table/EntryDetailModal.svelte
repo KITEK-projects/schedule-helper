@@ -1,17 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { ClientKind, DisplayEntry } from '../../domain/schedule'
+  import type { DisplayEntry } from '../../domain/schedule'
+  import type { OrdinalInfo } from '../../domain/ordinals'
   import { formatDateLong, formatPair } from '../../domain/format'
   import Icon from '../ui/Icon.svelte'
 
   let {
     entry,
-    ordinal,
+    ordinals,
     onClose,
   }: {
     entry: DisplayEntry
-    kind: ClientKind
-    ordinal?: number
+    ordinals: OrdinalInfo[]
     onClose: () => void
   } = $props()
 
@@ -91,10 +91,27 @@
       <div class="detail">
         <span class="detail-label">Порядковый номер</span>
         <span class="detail-value">
-          {#if ordinal !== undefined}
-            <span class="ordinal">№ {ordinal}</span>
-          {:else}
+          {#if ordinals.length === 0}
             <span class="muted">не рассчитан</span>
+          {:else if ordinals.length === 1}
+            {#if ordinals[0].ordinal !== undefined}
+              <span class="ordinal">№ {ordinals[0].ordinal}</span>
+            {:else}
+              <span class="muted">не рассчитан</span>
+            {/if}
+          {:else}
+            <span class="ordinal-list">
+              {#each ordinals as info (info.teacher)}
+                <span class="ordinal-item">
+                  <span>{info.teacher || '—'}</span>
+                  {#if info.ordinal !== undefined}
+                    <span class="ordinal">№ {info.ordinal}</span>
+                  {:else}
+                    <span class="muted">—</span>
+                  {/if}
+                </span>
+              {/each}
+            </span>
           {/if}
         </span>
       </div>
@@ -222,6 +239,18 @@
     font-weight: 800;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .ordinal-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .ordinal-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
   @media (max-width: 520px) {

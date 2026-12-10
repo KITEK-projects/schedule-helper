@@ -6,8 +6,9 @@
 
 ## 1. Purpose and scope
 
-A static, client-side web app for viewing the schedule of Omsk Technical
-College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
+A static, client-side web app for viewing the schedule of the College of
+Innovative Technologies of Economics and Commerce (`app.omsktec.ru`). Russian
+UI. No backend, no authentication, no SSR.
 
 ### Screens
 
@@ -16,8 +17,8 @@ College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
    entry shows the counterpart, discipline, type, room, and its ordinal.
 2. **По дисциплине** — select a **teacher**, **academic year**, and
    **discipline**; show every class received from the API for that discipline,
-   optionally filtered by group. Each group has its own independent class
-   ordinal.
+   optionally filtered by group. Each pair of group + teacher has its own
+   independent class ordinal.
 3. **Учет часов** — monthly academic hours per discipline and group (one pair =
    two hours) with an annual total, and a remaining-pairs calculator per
    discipline: passed this semester (or both semesters), passed in the year, an
@@ -27,11 +28,11 @@ College (`app.omsktec.ru`). Russian UI. No backend, no authentication, no SSR.
 ### Decisions locked
 
 - Month view with **previous / next month** navigation.
-- Ordinal = per **`(discipline, group)`**, continuous from **September 1 to
-  July 31**.
-- The **group schedule is the source of truth** for ordinals. If two teachers
-  share the same subject for a group, the class counts **once** in that group's
-  sequence.
+- Ordinal = per **`(discipline, group, teacher)`**, continuous from
+  **September 1 to July 31**.
+- The **selected client's schedule is the source of truth** for ordinals. In a
+  teacher view only that teacher's classes count; in a group view every teacher
+  gets their own counter. No extra group fetches are needed for numbering.
 - Screen two shows **all classes received from the API within the selected
   academic year**, filtered by discipline/group. No past-only default.
 - Screen one supports **both group and teacher** clients.
@@ -103,7 +104,7 @@ schedule-helper/
 │       │   └── types.ts             # API response types
 │       ├── domain/
 │       │   ├── academic.ts          # academic year, months, weeks
-│       │   ├── ordinals.ts          # per (discipline, group) sequences
+│       │   ├── ordinals.ts          # per (discipline, group, teacher) sequences
 │       │   ├── schedule.ts          # filtering, grouping, flattening
 │       │   ├── hours.ts             # monthly hours, semester ranges, remaining pairs
 │       │   ├── search.ts            # normalize, rank, highlight segments
@@ -297,7 +298,10 @@ interface ClassEntry {
 }
 
 interface OrdinalSequence {
-  key: string // disciplineKey + group
+  key: string // disciplineKey + group + teacher
+  disciplineKey: string
+  group: string
+  teacher: string
   total: number
   firstDate?: string
   lastDate?: string
@@ -348,23 +352,20 @@ getAcademicYear(clientName: string, startYear: number): Promise<AcademicYearData
   requests have a timeout via `AbortController`.
 - Expose `data`, `loading`, `error`, `lastUpdate`, `refresh()`.
 
-### Group ordinal enrichment
+### Ordinal computation
 
-For a teacher view, the teacher's own response does not contain classes taught by
-other teachers. To build correct group sequences, fetch the group schedules:
+Ordinals are computed synchronously from the selected client's already-loaded
+academic-year entries:
 
-1. Determine the groups needed:
-   - Screen one: groups appearing in the **visible month**.
-   - Screen two: groups appearing in the selected **discipline** across the
-     academic year.
-2. Fetch `getAcademicYear(groupName, startYear)` for each group.
-3. Build an `OrdinalIndex` from those group schedules.
-4. Enrich each teacher entry by looking up
-   `date + lessonNumber + disciplineKey + group`.
-5. Show ordinal badges progressively while group data loads.
+1. The selected client's schedule is fetched as usual.
+2. Build an `OrdinalIndex` from `AcademicYearData.entries` via
+   `buildOrdinalIndex(entries)`.
+3. Use the index to render badges immediately; no group fetches, no loading
+   state, no partial results.
 
-Group fetches are cached and limited to a small concurrency (for example 4).
-Never fetch all 81 groups; only the groups relevant to the current view.
+The group view gets entries with `teacher = item.partner`; the teacher view gets
+`teacher = clientName` and `group = item.partner`. Both use the same key
+`(discipline, group, teacher)`.
 
 ### URL state
 
@@ -396,11 +397,11 @@ Use `URLSearchParams` with `history.replaceState` / `pushState`:
 
 ### Definition
 
-An ordinal is the **running class number for a discipline within a group** over
-one academic year.
+An ordinal is the **running class number for one teacher within a discipline and
+group** over one academic year.
 
 ```text
-sequenceKey = normalize(discipline) + "|" + group
+sequenceKey = normalize(discipline) + "|" + group + "|" + teacher
 occurrenceKey = date + "|" + lessonNumber + "|" + sequenceKey
 ```
 
@@ -409,101 +410,91 @@ occurrenceKey = date + "|" + lessonNumber + "|" + sequenceKey
 - One pair = one class.
 - A double pair (two consecutive lessons of the same discipline) counts as
   **two** classes.
-- Multiple items in the same slot for the same group and discipline count
-  **once**. This includes two teachers sharing the same subject.
+- Multiple items in the same slot for the same group + discipline + teacher
+  count **once**.
+- A slot taught by several teachers counts **once for each teacher**.
 - Classes outside the academic year are ignored.
 - Missing data is not invented: the sequence counts what the API actually
   returns.
 
-### Why the group is the source of truth
+### Why the sequence is per group + teacher
 
-Two teachers can teach the same subject to the same group. If ordinals were
-computed from one teacher's schedule, the other teacher's classes would be
-missing and the numbering would be wrong.
+The same discipline can be taught by several teachers to the same group. The
+number answers “which class of this discipline does this teacher have with this
+group”, not “which class of the group’s combined sequence”.
 
 Therefore:
 
-- Fetch the **group's** academic-year schedule to build the sequence.
-- Dedupe by `(date, lessonNumber, disciplineKey, group)`.
-- Both teachers' classes then map to the same group ordinal.
+- A teacher view counts only that teacher’s classes.
+- A group view gives every teacher their own counter; a co-taught cell shows one
+  number per teacher.
+- No group schedule fetch is needed: the selected client’s academic-year
+  schedule contains all the entries required.
 
 ### Algorithm
 
 ```ts
 export function buildOrdinalIndex(
-  groupSchedules: Iterable<[string, ScheduleResponse]>,
+  entries: Iterable<ClassEntry>,
 ): OrdinalIndex
 ```
 
-1. For each group schedule, flatten lessons/items into `ClassEntry` objects.
-2. Set `group` to the group being processed.
-3. Normalize the discipline title into `disciplineKey`.
-4. Dedupe by `occurrenceKey` (same group + discipline + date + pair).
-5. Sort by `date`, then `lessonNumber`, then `time`.
-6. Assign ordinals `1..N` per `sequenceKey`.
-7. Return:
+1. Iterate the selected client’s academic-year `ClassEntry[]`.
+2. Normalize the discipline title into `disciplineKey`; take `group` and
+   `teacher` from the entry.
+3. Dedupe by `occurrenceKey` (date + pair + discipline + group + teacher).
+4. Sort by `date`, then `lessonNumber`, then `time`, then discipline, group,
+   teacher.
+5. Assign ordinals `1..N` per `sequenceKey`.
+6. Return:
    - `byOccurrence: Record<occurrenceKey, ordinal>`
-   - `bySequence: Record<sequenceKey, { total, firstDate, lastDate }>`
+   - `bySequence: Record<sequenceKey, { total, firstDate, lastDate, teacher }>`
 
-Complexity is `O(total entries log entries)` per group; the data is small enough
-to compute in memory.
+Complexity is `O(total entries log entries)`; the data is small enough to compute
+in memory.
 
 ### Examples
 
-Two groups, independent counters:
+Two teachers, same group and discipline:
 
 ```text
-ПК-11 · История:
+ПК-11 · История · Иванов:
   01.09, пара 1 → №1
-  03.09, пара 2 → №2
-  03.09, пара 3 → №3
+  10.09, пара 1 → №2
 
-ПК-12 · История:
-  01.09, пара 2 → №1
-  03.09, пара 1 → №2
+ПК-11 · История · Петров:
+  03.09, пара 1 → №1
+  17.09, пара 1 → №2
 ```
 
-Both groups “go side by side” but each has its own sequence.
-
-Two teachers, same subject:
-
-```text
-ПК-11 · История, all teachers:
-  01.09, пара 1, Иванов → №1
-  03.09, пара 2, Петров → №2
-  10.09, пара 1, Иванов → №3
-```
-
-The sequence belongs to the group + discipline, not to the teacher.
+The other teacher’s classes do not shift the sequence.
 
 Same slot, two teachers:
 
 ```text
 ПК-11 · История, 01.09, пара 1:
-  Иванов + Петров → one class, №1
+  Иванов → №1
+  Петров → №1
 ```
+
+Each teacher gets one class. If their prior histories differ, the group cell
+shows `№1/2` and the tooltip/modal lists both names.
 
 ### Group view
 
-The group schedule is the primary query. Build the ordinal index directly from
-it. No extra fetches.
+Build the index from the group’s own academic-year entries. A display entry may
+contain several teachers; look up each teacher and render:
+
+- one teacher → `№N`;
+- several teachers with the same ordinal → one `№N`;
+- several teachers with different ordinals → `№N/M`, with names in the
+  tooltip/modal.
 
 ### Teacher view
 
-1. Fetch the teacher's academic-year schedule for display.
-2. Collect relevant groups (visible month or selected discipline).
-3. Fetch those groups' academic-year schedules (cached, limited concurrency).
-4. Build the ordinal index.
-5. For each teacher entry, look up
-   `date + lessonNumber + disciplineKey + group`.
-6. Render the badge:
-   - loading group data → small skeleton/`…`
-   - ordinal found → `№ N`
-   - group data failed → no badge + a tooltip; do **not** fall back to
-     teacher-local numbering.
-
-A combined class with several groups gets one badge per group, each from its own
-sequence.
+Build the index from the teacher’s own academic-year entries. Look up
+`date + lessonNumber + disciplineKey + group + teacher` and render `№N`. No group
+fetches, no loading placeholder, and no fallback to a group-wide sequence.
 
 ### Normalization
 
@@ -547,14 +538,15 @@ For a **teacher** client:
 - primary: group badge with a stable color;
 - secondary: discipline;
 - meta: type, room, time;
-- ordinal badge per group + discipline.
+- ordinal badge per group + discipline + teacher.
 
 For a **group** client:
 
 - primary: discipline;
 - secondary: teacher;
 - meta: type, room, time;
-- ordinal badge per discipline.
+- ordinal badge per discipline + teacher. If several teachers share the cell,
+  show `№N/M` and list the names in the tooltip/modal.
 
 Multiple entries in one cell stack vertically. If a teacher has three or more
 entries in a slot, show the first two and a `+N` control that opens a detail
@@ -564,7 +556,8 @@ popover. The table row grows to fit the tallest cell.
 
 - Hover highlights the cell.
 - Click/tap opens a detail popover or bottom sheet with full text:
-  date, pair/time, discipline, group(s), teacher(s), room, ordinal.
+  date, pair/time, discipline, group(s), teacher(s), room, ordinal(s) per
+  teacher.
 - Keyboard: focusable cells, `Enter`/`Space` opens details, `Escape` closes.
 - Long discipline names wrap or truncate with a tooltip; never overflow.
 
@@ -578,9 +571,10 @@ popover. The table row grows to fit the tallest cell.
 
 ### Data
 
-- Group client: one academic-year query; derive the month and ordinals.
-- Teacher client: teacher query for display; group queries for the groups
-  appearing in the visible month; enrich ordinals progressively.
+- Group client: one academic-year query; derive the month and per-teacher
+  ordinals.
+- Teacher client: one academic-year query; derive the month and teacher-local
+  ordinals. No group queries are needed.
 - Month navigation changes the displayed month and, when crossing September 1,
   switches the academic-year query.
 
@@ -588,9 +582,8 @@ popover. The table row grows to fit the tallest cell.
 
 - Loading: skeleton week blocks.
 - Empty month: friendly message + buttons to the previous/next month with data.
-- Group ordinal enrichment loading: table visible; badges show a subtle `…`.
-- Group enrichment error: table remains usable; a small notice explains that
-  ordinals are unavailable for some groups.
+- Ordinals are computed synchronously from the loaded entries, so there is no
+  separate ordinal loading or error state.
 - API error: error banner with retry; keep the previous data if available.
 
 ## 11. Screen two — «По дисциплине»
@@ -611,11 +604,9 @@ popover. The table row grows to fit the tallest cell.
 - Show **all classes received from the API** for that selection: past and future
   published classes. No past-only filter by default.
 - The list is grouped by month with sticky month headers.
-- For each group + discipline, fetch the group schedule to build the ordinal
-  index. If a group filter is selected, only that group's data is needed (use
-  cached data when available).
-- Two teachers sharing a subject still count once in the group's sequence; the
-  teacher's class maps to the group ordinal.
+- Build the ordinal index from the teacher's already-loaded academic-year
+  entries. Every row's group chip shows that teacher's ordinal; no group
+  schedules are fetched for numbering.
 
 ### List / table
 
@@ -623,14 +614,14 @@ Columns:
 
 - date + weekday
 - pair + time
-- group chips, each with its own ordinal: `ПК-11 · №12`
+- group chips, each with the selected teacher's ordinal: `ПК-11 · №12`
 - type
 - room
 
 A combined class for several groups is one row with multiple group chips. Each
-chip's ordinal comes from that group's sequence. If the user filters by group,
-only that group's chip is shown; its ordinal remains the group's own number (not
-renumbered).
+chip's ordinal comes from that teacher's `(discipline, group, teacher)` sequence.
+If the user filters by group, only that group's chip is shown; its ordinal
+remains the teacher's own number (not renumbered).
 
 Summary above the list:
 
@@ -646,8 +637,7 @@ Summary above the list:
 - Loading: skeleton rows.
 - No classes: “Занятий не найдено” with a hint to change the academic year or
   filters.
-- API/group enrichment error: show available classes; mark missing ordinals with
-  a tooltip.
+- API error: show available classes; mark missing ordinals with a tooltip.
 
 ## 11a. Screen three — «Учет часов»
 
@@ -799,8 +789,8 @@ colors in components.
 - Deduplicate concurrent requests.
 - Ignore stale responses with request ids; use an `AbortController` timeout for
   HTTP requests.
-- Teacher ordinal enrichment: fetch only relevant groups, limit concurrency to 4,
-  cache per group/year.
+- Ordinals are computed in memory from the selected client's academic-year
+  entries; no group fetches or progressive enrichment.
 - Debounce autocomplete input (150 ms); searching is purely local.
 - Use `$derived` for filtering/grouping; avoid repeated scans in render.
 - No `innerHTML`; Svelte handles escaping and updates.
@@ -818,14 +808,15 @@ colors in components.
 - `academicYearRange`, available years.
 - Ordinals:
   - independent counters for two groups;
+  - independent counters for two teachers in the same group;
   - double pair = two classes;
-  - same group + discipline + slot = one class;
-  - two teachers sharing a subject count once;
-  - two teachers in different slots count separately;
+  - same group + discipline + slot + teacher = one class;
+  - a co-taught slot counts once for each teacher;
+  - another teacher's class does not shift the selected teacher's sequence;
   - reset on Sep 1;
   - classes outside the academic year ignored;
   - normalized titles;
-  - missing group data does not produce fake ordinals.
+  - missing data does not produce fake ordinals.
 - Filtering/grouping for screen two.
 - Hours accounting: 2 hours per pair, subgroup rows, dedupe, semester split,
   future classes included in the remaining calculator.
@@ -836,7 +827,8 @@ colors in components.
 
 - `src/App.test.ts` renders the full app with a mocked API:
   - selecting a group from the combobox and rendering the month grid;
-  - teacher ordinals enriched from the group schedule;
+  - teacher ordinals counted from the teacher's own schedule;
+  - per-teacher numbering in the group view;
   - a deep link with a group filter remaining active after load;
   - API error banner;
   - month navigation.
@@ -903,7 +895,7 @@ The legacy single-file app has been replaced by the Vite + Svelte app:
 2. `api/` types/client/cache and `domain/academic.ts`.
 3. `domain/ordinals.ts` with unit tests.
 4. App shell, theme, URL state, and client combobox.
-5. Month grid with group ordinals and teacher group enrichment.
+5. Month grid with per-(group, teacher) ordinals.
 6. Discipline screen with academic-year and group filters.
 7. Loading/error/empty states, responsive horizontal scroll.
 8. `index.html` is now the Vite entry; the old inline implementation remains in
@@ -914,8 +906,8 @@ Acceptance criteria:
 
 - Group and teacher clients work on the grid.
 - Sunday is always shown.
-- Ordinals are per `(discipline, group)` and correct when two teachers share a
-  subject.
+- Ordinals are per `(discipline, group, teacher)` and remain stable when another
+  teacher teaches the same subject to the group.
 - Screen two shows all API classes in the academic year, filtered by
   discipline/group.
 - Month prev/next works across the Sep 1 boundary.
@@ -929,13 +921,13 @@ Acceptance criteria:
 | 1   | Svelte 5 + Vite SPA, not SvelteKit                    | Static app, no SSR/routing needs; simplest deployment            |
 | 2   | Plain CSS tokens, not Tailwind                        | Small bespoke UI; fewer deps; dark mode via tokens               |
 | 3   | Runes instead of stores                               | Built-in Svelte 5 state model; explicit derived values           |
-| 4   | Group schedule is the source of truth for ordinals    | Two teachers can share a subject; per-teacher counting is wrong  |
-| 5   | Ordinal key = `(discipline, group)`, academic year    | Matches the requested “class in order” and the screenshot        |
+| 4   | Selected client's schedule is the source of truth for ordinals | Teacher view counts that teacher; group view counts each teacher separately |
+| 5   | Ordinal key = `(discipline, group, teacher)`, academic year | Matches “class in order” for the selected teacher and group |
 | 6   | Month grid with Mon–Sun, Sunday always                | Required UX; six-day grids hide Sunday classes                   |
 | 7   | Screen two shows all API classes in the academic year | User request; filter by discipline/group instead of past-only    |
 | 8   | URL state for shareable views                         | Deep links and back/forward; low implementation cost             |
 | 9   | Direct client-side API calls                          | CORS works; no backend to maintain                               |
-| 10  | Progressive ordinal enrichment                        | Teacher view stays fast; group fetches fill badges asynchronously |
+| 10  | Ordinals computed synchronously from loaded entries    | No extra group fetches; counts and badges always agree       |
 | 11  | Hours = 2 × pairs, monthly rows + annual total           | Mirrors the college spreadsheet; confirmed on 45/52 cells    |
 | 12  | Annual plan in `localStorage`, not the API               | No backend; the plan is a personal, browser-local annotation     |
 | 13  | Semester split Sep 1 – Jan 31 / Feb 1 – Jul 31 + “both”  | Covers the academic year without gaps; “both” shows the year     |

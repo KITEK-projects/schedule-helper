@@ -9,10 +9,8 @@ import {
 import App from './App.svelte'
 import { app } from './lib/state/app.svelte'
 import {
-  disciplineOrdinals,
   disciplineSchedule,
   hoursSchedule,
-  tableOrdinals,
   tableSchedule,
 } from './lib/state/queries.svelte'
 import { hoursPlans } from './lib/state/hours.svelte'
@@ -105,9 +103,7 @@ function mockApi(schedules: ApiSchedules = {}) {
 
 function resetApp(url: string): void {
   tableSchedule.clear()
-  tableOrdinals.clear()
   disciplineSchedule.clear()
-  disciplineOrdinals.clear()
   hoursSchedule.clear()
   hoursPlans.reload()
 
@@ -152,12 +148,8 @@ describe('app integration', () => {
   it('selects a group from the combobox and renders the month grid', async () => {
     mockApi({
       'ПК-11': response('ПК-11', [
-        day('2026-09-02', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
-        day('2026-09-03', [
-          lesson(2, [item('История', 'Иванов И. И.')]),
-        ]),
+        day('2026-09-02', [lesson(1, [item('История', 'Иванов И. И.')])]),
+        day('2026-09-03', [lesson(2, [item('История', 'Иванов И. И.')])]),
       ]),
     })
 
@@ -172,9 +164,7 @@ describe('app integration', () => {
     await fireEvent.click(option)
 
     await waitFor(() => {
-      expect(document.querySelectorAll('.week-block').length).toBeGreaterThan(
-        0,
-      )
+      expect(document.querySelectorAll('.week-block').length).toBeGreaterThan(0)
     })
 
     expect(await screen.findAllByText('История')).toHaveLength(2)
@@ -188,20 +178,26 @@ describe('app integration', () => {
     expect(params.get('kind')).toBe('group')
   })
 
-  it('selects a teacher from the combobox and renders group ordinals', async () => {
+  it('numbers the group view separately for each teacher', async () => {
+    mockApi({
+      'ПК-11': response('ПК-11', [
+        day('2026-09-01', [lesson(1, [item('История', 'Иванов И. И.')])]),
+        day('2026-09-03', [lesson(1, [item('История', 'Петров П. П.')])]),
+      ]),
+    })
+
+    await renderApp(
+      `/?view=table&client=${encodeURIComponent('ПК-11')}&kind=group&month=2026-09`,
+    )
+
+    expect(await screen.findAllByText('№ 1')).toHaveLength(2)
+    expect(screen.queryByText('№ 2')).not.toBeInTheDocument()
+  })
+
+  it('selects a teacher from the combobox and renders teacher ordinals', async () => {
     mockApi({
       'Иванов И. И.': response('Иванов И. И.', [
-        day('2026-09-03', [
-          lesson(1, [item('История', 'ПК-11')]),
-        ]),
-      ]),
-      'ПК-11': response('ПК-11', [
-        day('2026-09-01', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
-        day('2026-09-03', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
+        day('2026-09-03', [lesson(1, [item('История', 'ПК-11')])]),
       ]),
     })
 
@@ -221,7 +217,7 @@ describe('app integration', () => {
     })
 
     await waitFor(() => {
-      expect(entry.textContent).toContain('№ 2')
+      expect(entry.textContent).toContain('№ 1')
     })
     expect(entry.textContent).toContain('ПК-11')
 
@@ -230,20 +226,31 @@ describe('app integration', () => {
     expect(params.get('kind')).toBe('teacher')
   })
 
-  it('uses the group schedule for teacher ordinals (co-teachers count once)', async () => {
-    mockApi({
-      'Иванов И. И.': response('Иванов И. И.', [
-        day('2026-09-03', [
-          lesson(1, [item('История', 'ПК-11')]),
-        ]),
+  it('counts teacher ordinals independently of other teachers', async () => {
+    const teacherDays = [
+      day('2026-09-01', [
+        lesson(1, [item('История', 'ПК-11')]),
+        lesson(2, [item('История', 'ПК-11')]),
+        lesson(3, [item('История', 'ПК-11')]),
       ]),
+      day('2026-09-02', [
+        lesson(1, [item('История', 'ПК-11')]),
+        lesson(2, [item('История', 'ПК-11')]),
+        lesson(3, [item('История', 'ПК-11')]),
+      ]),
+      day('2026-09-03', [
+        lesson(1, [item('История', 'ПК-11')]),
+        lesson(2, [item('История', 'ПК-11')]),
+        lesson(3, [item('История', 'ПК-11')]),
+      ]),
+      day('2026-09-07', [lesson(1, [item('История', 'ПК-11')])]),
+    ]
+
+    mockApi({
+      'Иванов И. И.': response('Иванов И. И.', teacherDays),
       'ПК-11': response('ПК-11', [
-        day('2026-09-01', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
-        day('2026-09-03', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
+        ...teacherDays,
+        day('2026-09-04', [lesson(1, [item('История', 'Петров П. П.')])]),
       ]),
     })
 
@@ -251,18 +258,8 @@ describe('app integration', () => {
       `/?view=table&client=${encodeURIComponent('Иванов И. И.')}&kind=teacher&month=2026-09`,
     )
 
-    const entry = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>('.entry')
-      expect(element).not.toBeNull()
-      return element as HTMLElement
-    })
-
-    await waitFor(() => {
-      expect(entry.textContent).toContain('№ 2')
-    })
-
-    expect(entry.textContent).toContain('ПК-11')
-    expect(entry.textContent).toContain('История')
+    expect(await screen.findByText('№ 10')).toBeInTheDocument()
+    expect(screen.queryByText('№ 11')).not.toBeInTheDocument()
   })
 
   it('keeps an explicit group filter on the discipline screen', async () => {
@@ -272,22 +269,14 @@ describe('app integration', () => {
           lesson(1, [item('История', 'ПК-11')]),
           lesson(2, [item('История', 'ПК-12')]),
         ]),
-        day('2026-09-03', [
-          lesson(1, [item('История', 'ПК-11')]),
-        ]),
+        day('2026-09-03', [lesson(1, [item('История', 'ПК-11')])]),
       ]),
       'ПК-11': response('ПК-11', [
-        day('2026-09-01', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
-        day('2026-09-03', [
-          lesson(1, [item('История', 'Иванов И. И.')]),
-        ]),
+        day('2026-09-01', [lesson(1, [item('История', 'Иванов И. И.')])]),
+        day('2026-09-03', [lesson(1, [item('История', 'Иванов И. И.')])]),
       ]),
       'ПК-12': response('ПК-12', [
-        day('2026-09-01', [
-          lesson(2, [item('История', 'Иванов И. И.')]),
-        ]),
+        day('2026-09-01', [lesson(2, [item('История', 'Иванов И. И.')])]),
       ]),
     })
 
@@ -308,9 +297,7 @@ describe('app integration', () => {
 
     await screen.findByText('№ 2')
 
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Все группы' }),
-    )
+    await fireEvent.click(screen.getByRole('button', { name: 'Все группы' }))
     await waitFor(() => {
       expect(document.querySelectorAll('.class-row').length).toBe(3)
     })
@@ -406,9 +393,7 @@ describe('app integration', () => {
     await fireEvent.input(planInput, { target: { value: '10' } })
 
     await waitFor(() => {
-      const updated = document.querySelectorAll(
-        '.remaining-table tbody tr',
-      )[0]
+      const updated = document.querySelectorAll('.remaining-table tbody tr')[0]
       const updatedCells = updated?.querySelectorAll('td')
       expect(updatedCells?.[4]?.textContent?.trim()).toBe('8')
     })

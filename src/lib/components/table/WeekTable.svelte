@@ -1,9 +1,6 @@
 <script lang="ts">
   import type { CalendarWeek } from '../../domain/academic'
-  import type {
-    ClientKind,
-    DisplayEntry,
-  } from '../../domain/schedule'
+  import type { ClientKind, DisplayEntry } from '../../domain/schedule'
   import type { OrdinalIndex } from '../../domain/ordinals'
   import {
     formatMonthShort,
@@ -19,7 +16,6 @@
     slotMap,
     kind,
     ordinalIndex,
-    ordinalLoading,
     lessonTimes,
     onEntryClick,
   }: {
@@ -28,7 +24,6 @@
     slotMap: Record<string, DisplayEntry[]>
     kind: ClientKind
     ordinalIndex: OrdinalIndex
-    ordinalLoading: boolean
     lessonTimes: Record<number, string>
     onEntryClick: (entry: DisplayEntry) => void
   } = $props()
@@ -58,12 +53,16 @@
 
 <div class="week-block">
   <div class="week-head">
-    <span class="caption-range">{formatWeekRange(week.startDate, week.endDate)}</span>
+    <span class="caption-range">
+      {formatWeekRange(week.startDate, week.endDate)}
+    </span>
     <span class="caption-total">{formatClasses(total)}</span>
   </div>
   <table>
     <caption class="sr-only">
-      Неделя {formatWeekRange(week.startDate, week.endDate)}, {formatClasses(total)}
+      Неделя {formatWeekRange(week.startDate, week.endDate)}, {formatClasses(
+        total,
+      )}
     </caption>
     <thead>
       <tr>
@@ -107,7 +106,6 @@
                 entries={entriesFor(day.date, lesson)}
                 {kind}
                 {ordinalIndex}
-                {ordinalLoading}
                 {onEntryClick}
               />
             </td>

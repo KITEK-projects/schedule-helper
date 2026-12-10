@@ -1,31 +1,27 @@
 <script lang="ts">
   import type { ClientKind, DisplayEntry } from '../../domain/schedule'
   import type { OrdinalIndex } from '../../domain/ordinals'
-  import { getOrdinal } from '../../domain/ordinals'
+  import { formatOrdinalNumbers, getEntryOrdinals } from '../../domain/ordinals'
   import { colorIndex } from '../../domain/color'
 
   let {
     entries,
     kind,
     ordinalIndex,
-    ordinalLoading,
     onEntryClick,
   }: {
     entries: DisplayEntry[]
     kind: ClientKind
     ordinalIndex: OrdinalIndex
-    ordinalLoading: boolean
     onEntryClick: (entry: DisplayEntry) => void
   } = $props()
 
-  function ordinalFor(entry: DisplayEntry): number | undefined {
-    return getOrdinal(
-      ordinalIndex,
-      entry.date,
-      entry.lessonNumber,
-      entry.disciplineKey,
-      entry.group,
-    )
+  function ordinalsFor(entry: DisplayEntry) {
+    return getEntryOrdinals(ordinalIndex, entry)
+  }
+
+  function ordinalNumbers(entry: DisplayEntry): string | undefined {
+    return formatOrdinalNumbers(ordinalsFor(entry))
   }
 
   function primary(entry: DisplayEntry): string {
@@ -39,14 +35,30 @@
   }
 
   function tooltip(entry: DisplayEntry): string {
-    const ordinal = ordinalFor(entry)
+    const defined = ordinalsFor(entry).filter(
+      (info): info is { teacher: string; ordinal: number } =>
+        info.ordinal !== undefined,
+    )
+    const ordinalLine =
+      defined.length <= 1
+        ? defined[0]
+          ? `занятие № ${defined[0].ordinal}`
+          : ''
+        : defined
+            .map((info) =>
+              info.teacher
+                ? `${info.teacher} — № ${info.ordinal}`
+                : `№ ${info.ordinal}`,
+            )
+            .join(', ')
+
     return [
       primary(entry),
       secondary(entry),
       entry.time,
       entry.types.join(', '),
       entry.locations.join(', '),
-      ordinal ? `занятие № ${ordinal}` : '',
+      ordinalLine,
     ]
       .filter(Boolean)
       .join(' · ')
@@ -55,8 +67,10 @@
 
 <div class="cell-entries">
   {#each entries as entry (entry.key)}
-    {@const ordinal = ordinalFor(entry)}
-    {@const color = colorIndex(kind === 'teacher' ? entry.group : entry.discipline)}
+    {@const ordinal = ordinalNumbers(entry)}
+    {@const color = colorIndex(
+      kind === 'teacher' ? entry.group : entry.discipline,
+    )}
     <button
       type="button"
       class="entry accent-{color}"
@@ -67,8 +81,6 @@
         <span class="entry-primary">{primary(entry)}</span>
         {#if ordinal !== undefined}
           <span class="ordinal">№ {ordinal}</span>
-        {:else if ordinalLoading}
-          <span class="ordinal pending">…</span>
         {/if}
       </span>
       <span class="entry-secondary">{secondary(entry)}</span>
@@ -177,9 +189,5 @@
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-
-  .ordinal.pending {
-    opacity: 0.55;
   }
 </style>

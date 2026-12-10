@@ -1,9 +1,6 @@
 <script lang="ts">
   import { app } from '../../state/app.svelte'
-  import {
-    tableOrdinals,
-    tableSchedule,
-  } from '../../state/queries.svelte'
+  import { tableSchedule } from '../../state/queries.svelte'
   import { getMonthWeeks } from '../../domain/academic'
   import {
     buildSlotMap,
@@ -15,7 +12,7 @@
   import {
     buildOrdinalIndex,
     emptyOrdinalIndex,
-    getOrdinal,
+    getEntryOrdinals,
   } from '../../domain/ordinals'
   import { formatClasses, formatUpdated } from '../../domain/format'
   import ClientCombobox from '../search/ClientCombobox.svelte'
@@ -68,21 +65,10 @@
     return consistent
   })
 
-  const localOrdinalIndex = $derived.by(() => {
-    if (client?.kind === 'group' && tableSchedule.data) {
-      const response = tableSchedule.data.response
-      return buildOrdinalIndex([
-        [response.client_name || client.name, response],
-      ])
-    }
-    return emptyOrdinalIndex()
-  })
-
-  const ordinalIndex = $derived(
-    client?.kind === 'teacher' ? tableOrdinals.index : localOrdinalIndex,
-  )
-  const ordinalLoading = $derived(
-    client?.kind === 'teacher' && tableOrdinals.loading,
+  const ordinalIndex = $derived.by(() =>
+    tableSchedule.data
+      ? buildOrdinalIndex(tableSchedule.data.entries)
+      : emptyOrdinalIndex(),
   )
 
   const isInitialLoading = $derived(
@@ -95,47 +81,21 @@
 
   let selectedEntry = $state<DisplayEntry | null>(null)
 
-  const selectedOrdinal = $derived(
-    selectedEntry
-      ? getOrdinal(
-          ordinalIndex,
-          selectedEntry.date,
-          selectedEntry.lessonNumber,
-          selectedEntry.disciplineKey,
-          selectedEntry.group,
-        )
-      : undefined,
+  const selectedOrdinals = $derived(
+    selectedEntry ? getEntryOrdinals(ordinalIndex, selectedEntry) : [],
   )
 
   $effect(() => {
     if (!client) {
       tableSchedule.clear()
-      tableOrdinals.clear()
       return
     }
     void tableSchedule.load(client, year.startYear)
   })
 
-  $effect(() => {
-    if (!client || client.kind !== 'teacher') {
-      tableOrdinals.clear()
-      return
-    }
-    const groups = uniqueSorted(displayEntries.map((entry) => entry.group))
-    if (groups.length > 0) {
-      void tableOrdinals.load(groups, year.startYear)
-    } else {
-      tableOrdinals.clear()
-    }
-  })
-
   function refresh(): void {
     if (!client) return
     void tableSchedule.load(client, year.startYear, true)
-    if (client.kind === 'teacher') {
-      const groups = uniqueSorted(displayEntries.map((entry) => entry.group))
-      void tableOrdinals.load(groups, year.startYear, true)
-    }
   }
 
   function openEntry(entry: DisplayEntry): void {
@@ -180,13 +140,6 @@
     <div class="status-line">
       <div class="status-left">
         <Badge variant="primary">Учебный год {year.label}</Badge>
-        {#if client?.kind === 'teacher' && tableOrdinals.loading}
-          <span class="ordinal-status">нумерация занятий…</span>
-        {:else if client?.kind === 'teacher' && tableOrdinals.error}
-          <span class="ordinal-status warning">
-            {tableOrdinals.error}
-          </span>
-        {/if}
       </div>
       {#if lastUpdated}
         <span class="updated">{lastUpdated}</span>
@@ -195,10 +148,7 @@
   </div>
 
   {#if tableSchedule.error}
-    <ErrorBanner
-      message={tableSchedule.error}
-      onRetry={refresh}
-    />
+    <ErrorBanner message={tableSchedule.error} onRetry={refresh} />
   {/if}
 
   {#if !client}
@@ -247,7 +197,6 @@
             {slotMap}
             kind={client.kind}
             {ordinalIndex}
-            {ordinalLoading}
             {lessonTimes}
             onEntryClick={openEntry}
           />
@@ -260,8 +209,7 @@
 {#if selectedEntry}
   <EntryDetailModal
     entry={selectedEntry}
-    kind={client?.kind ?? 'group'}
-    ordinal={selectedOrdinal}
+    ordinals={selectedOrdinals}
     onClose={() => (selectedEntry = null)}
   />
 {/if}
@@ -314,14 +262,6 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-  }
-
-  .ordinal-status {
-    color: var(--text-muted);
-  }
-
-  .ordinal-status.warning {
-    color: var(--warning);
   }
 
   .updated {

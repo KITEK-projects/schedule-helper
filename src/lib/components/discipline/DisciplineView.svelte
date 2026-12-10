@@ -1,9 +1,6 @@
 <script lang="ts">
   import { app } from '../../state/app.svelte'
-  import {
-    disciplineOrdinals,
-    disciplineSchedule,
-  } from '../../state/queries.svelte'
+  import { disciplineSchedule } from '../../state/queries.svelte'
   import { getAcademicYear } from '../../domain/academic'
   import {
     buildDisciplineRows,
@@ -21,7 +18,7 @@
     formatUpdated,
     weekdayShortFromIso,
   } from '../../domain/format'
-  import { getOrdinal } from '../../domain/ordinals'
+  import { buildOrdinalIndex, getOrdinal } from '../../domain/ordinals'
   import { colorIndex } from '../../domain/color'
   import ClientCombobox from '../search/ClientCombobox.svelte'
   import GroupChips from './GroupChips.svelte'
@@ -52,14 +49,11 @@
   const groups = $derived(getGroups(disciplineEntries))
   const filteredEntries = $derived(
     app.disciplineGroup
-      ? disciplineEntries.filter(
-          (entry) => entry.group === app.disciplineGroup,
-        )
+      ? disciplineEntries.filter((entry) => entry.group === app.disciplineGroup)
       : disciplineEntries,
   )
   const rows = $derived(buildDisciplineRows(filteredEntries))
-  const ordinalIndex = $derived(disciplineOrdinals.index)
-  const ordinalLoading = $derived(disciplineOrdinals.loading)
+  const ordinalIndex = $derived(buildOrdinalIndex(entries))
   const lastUpdated = $derived(formatUpdated(data?.lastUpdate))
   const isLoading = $derived(
     disciplineSchedule.loading && !disciplineSchedule.data,
@@ -95,7 +89,6 @@
   $effect(() => {
     if (!teacherClient) {
       disciplineSchedule.clear()
-      disciplineOrdinals.clear()
       return
     }
     void disciplineSchedule.load(teacherClient, app.disciplineYear)
@@ -119,37 +112,23 @@
     }
   })
 
-  $effect(() => {
-    if (!teacherClient || !selectedSubject) {
-      disciplineOrdinals.clear()
-      return
-    }
-    const groupNames = uniqueSorted(
-      disciplineEntries.map((entry) => entry.group),
-    )
-    if (groupNames.length > 0) {
-      void disciplineOrdinals.load(groupNames, app.disciplineYear)
-    } else {
-      disciplineOrdinals.clear()
-    }
-  })
-
   function refresh(): void {
     if (!teacherClient) return
     void disciplineSchedule.load(teacherClient, app.disciplineYear, true)
-    const groupNames = uniqueSorted(
-      disciplineEntries.map((entry) => entry.group),
-    )
-    void disciplineOrdinals.load(groupNames, app.disciplineYear, true)
   }
 
-  function ordinalFor(row: DisciplineRow, groupName: string): number | undefined {
+  function ordinalFor(
+    row: DisciplineRow,
+    groupName: string,
+    teacher: string,
+  ): number | undefined {
     return getOrdinal(
       ordinalIndex,
       row.date,
       row.lessonNumber,
       row.disciplineKey,
       groupName,
+      teacher,
     )
   }
 
@@ -213,7 +192,9 @@
           >
             {#if subjects.length === 0}
               <option value="">
-                {teacherClient ? 'Нет дисциплин за год' : 'Сначала выберите преподавателя'}
+                {teacherClient
+                  ? 'Нет дисциплин за год'
+                  : 'Сначала выберите преподавателя'}
               </option>
             {:else}
               <option value="">Выберите дисциплину</option>
@@ -244,11 +225,6 @@
     <div class="filter-footer">
       <div class="filter-status">
         <Badge variant="primary">Учебный год {year.label}</Badge>
-        {#if ordinalLoading}
-          <span class="muted">нумерация занятий…</span>
-        {:else if disciplineOrdinals.error}
-          <span class="warning">{disciplineOrdinals.error}</span>
-        {/if}
       </div>
       <div class="filter-actions">
         {#if lastUpdated}<span class="muted">{lastUpdated}</span>{/if}
@@ -272,7 +248,7 @@
       <EmptyState
         icon="graduation-cap"
         title="Выберите преподавателя"
-        description="Затем выберите учебный год и дисциплину — покажем все занятия, которые пришли из API, с порядковыми номерами по каждой группе."
+        description="Затем выберите учебный год и дисциплину — покажем все занятия, которые пришли из API, с порядковыми номерами по каждому преподавателю."
       />
     </div>
   {:else if isLoading}
@@ -352,12 +328,16 @@
               <article class="class-row">
                 <div class="date-block" title={formatDateLong(row.date)}>
                   <span class="date-day">{formatDayNumber(row.date)}</span>
-                  <span class="date-weekday">{weekdayShortFromIso(row.date)}</span>
+                  <span class="date-weekday">
+                    {weekdayShortFromIso(row.date)}
+                  </span>
                 </div>
 
                 <div class="row-content">
                   <div class="row-top">
-                    <span class="pair-badge">{formatPair(row.lessonNumber)}</span>
+                    <span class="pair-badge">
+                      {formatPair(row.lessonNumber)}
+                    </span>
                     {#if row.time}
                       <span class="time">
                         <Icon name="clock" size={13} />
@@ -368,15 +348,17 @@
 
                   <div class="group-chips">
                     {#each row.groups as group (group.name)}
-                      {@const ordinal = ordinalFor(row, group.name)}
+                      {@const ordinal = ordinalFor(
+                        row,
+                        group.name,
+                        group.teacher,
+                      )}
                       {@const color = colorIndex(group.name)}
                       <span class="group-chip accent-{color}">
                         <span class="dot"></span>
                         <span class="group-name">{group.name}</span>
                         {#if ordinal !== undefined}
                           <span class="ordinal">№ {ordinal}</span>
-                        {:else if ordinalLoading}
-                          <span class="ordinal pending">…</span>
                         {/if}
                       </span>
                     {/each}
@@ -720,10 +702,6 @@
     font-size: 10px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-  }
-
-  .ordinal.pending {
-    opacity: 0.55;
   }
 
   .row-meta {
